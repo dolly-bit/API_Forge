@@ -114,7 +114,7 @@ public class ApiRouteService {
         boolean dotSegment = Arrays.stream(prefix.split("/", -1))
                 .anyMatch(segment -> segment.equals(".") || segment.equals(".."));
         if (!prefix.startsWith("/") || prefix.contains("?") || prefix.contains("#")
-                || prefix.contains("\\\\") || prefix.contains("//")
+                || prefix.indexOf((char) 92) >= 0 || prefix.contains("//")
                 || encodedSeparatorOrTraversal || dotSegment) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Upstream path prefix is invalid");
         }
