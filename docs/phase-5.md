@@ -90,3 +90,7 @@ Monthly quota exhaustion returns HTTP 429, `Retry-After`, and `{"error":"monthly
 - No retention policy, archival pipeline, aggregation tables, or reconciliation worker for stale pending events.
 - The request path now performs PostgreSQL work for both reservation and event finalization. Load testing and database-pool sizing are required before production deployment.
 - The current quota is a count of admitted gateway requests; it does not meter bytes, compute time, endpoint weights, or billing units.
+
+## Verification
+
+GitHub Actions run `46255729742` on commit `53ff04e7f1176b89462591031cbf953d8ba75ac6` completed successfully with `mvn --batch-mode --no-transfer-progress verify`: **38 tests, 0 failures, 0 errors, 0 skipped**. This run includes the V4 migration, PostgreSQL Testcontainers concurrency test, plan assignment tests, gateway tests, and the existing regression suite.
