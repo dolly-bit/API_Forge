@@ -59,12 +59,8 @@ public class PublicAddressDnsResolver implements DnsResolver {
         if ((b[0] & 255) == 0x20 && (b[1] & 255) == 0x01
                 && (b[2] & 255) == 0x0D && (b[3] & 255) == 0xB8) return false; // documentation prefix
         if ((b[0] & 255) == 0x20 && (b[1] & 255) == 0x02) return false; // 6to4
-        if ((b[0] & 255) == 0x3F && ((b[1] & 255) & 0xF0) == 0xF0) {
-            return false; // 3fff::/20 documentation prefix
-        }
-        if ((b[0] & 255) == 0x5F && (b[1] & 255) == 0x00) {
-            return false; // 5f00::/16 SRv6 segment-routing SIDs
-        }
+        if ((b[0] & 255) == 0x3F) return false; // 3f00::/8 unallocated/reserved space, including 3fff::/20
+        if ((b[0] & 255) == 0x5F) return false; // 5f00::/8 returned/reserved space, including 5f00::/16 SRv6 SIDs
         if ((b[0] & 255) == 0x00 && (b[1] & 255) == 0x64
                 && (b[2] & 255) == 0xFF && (b[3] & 255) == 0x9B) return false; // NAT64
         return true;
