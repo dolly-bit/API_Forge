@@ -31,6 +31,7 @@ import java.util.concurrent.Future;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 @Testcontainers
@@ -112,7 +113,7 @@ class UsageServiceIntegrationTest {
             Long consumed = jdbc.queryForObject("""
                     SELECT request_count FROM monthly_usage
                     WHERE application_id = ? AND period_start =
-                        date_trunc('month', CURRENT_DATE)::date
+                        date_trunc('month', CURRENT_TIMESTAMP AT TIME ZONE 'UTC')::date
                     """, Long.class, applicationId);
             Long eventCount = jdbc.queryForObject("""
                     SELECT COUNT(*) FROM usage_events WHERE application_id = ?
@@ -148,20 +149,20 @@ class UsageServiceIntegrationTest {
 
         QuotaReservation reservation = usage.reserve(applicationId, apiKey.getId(),
                 route.getId(), "GET", "orders");
-        assertEquals(true, reservation.allowed());
+        assertTrue(reservation.allowed());
 
         subscriptions.assignPlan(applicationId, "PRO");
         Long upgradedLimit = jdbc.queryForObject("""
                 SELECT quota_limit FROM monthly_usage
                 WHERE application_id = ? AND period_start =
-                    date_trunc('month', CURRENT_DATE)::date
+                    date_trunc('month', CURRENT_TIMESTAMP AT TIME ZONE 'UTC')::date
                 """, Long.class, applicationId);
         assertEquals(100000L, upgradedLimit);
 
         jdbc.update("""
                 UPDATE monthly_usage SET request_count = 11
                 WHERE application_id = ? AND period_start =
-                    date_trunc('month', CURRENT_DATE)::date
+                    date_trunc('month', CURRENT_TIMESTAMP AT TIME ZONE 'UTC')::date
                 """, applicationId);
 
         assertThrows(org.springframework.web.server.ResponseStatusException.class,
@@ -170,7 +171,7 @@ class UsageServiceIntegrationTest {
         Long retainedLimit = jdbc.queryForObject("""
                 SELECT quota_limit FROM monthly_usage
                 WHERE application_id = ? AND period_start =
-                    date_trunc('month', CURRENT_DATE)::date
+                    date_trunc('month', CURRENT_TIMESTAMP AT TIME ZONE 'UTC')::date
                 """, Long.class, applicationId);
         assertEquals(100000L, retainedLimit);
     }
