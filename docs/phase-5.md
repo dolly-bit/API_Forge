@@ -78,7 +78,8 @@ Monthly quota exhaustion returns HTTP 429, `Retry-After`, and `{"error":"monthly
 ## Tests
 
 - Gateway unit tests cover monthly quota rejection and ensure no upstream call is made when quota is exhausted.
-- Routing integration tests cover automatic Free subscription assignment, plan listing, owner-scoped subscription and usage reads.
+- Routing integration tests cover automatic Free subscription assignment, plan listing, owner-scoped subscription and usage reads, and ADMIN-only plan changes.
+- Subscription service integration tests verify plan upgrades and reject downgrades below already-consumed usage.
 - `UsageServiceIntegrationTest` uses PostgreSQL Testcontainers and 40 concurrent reservations against a 10-request quota; exactly 10 must be admitted, 30 rejected, and exactly 10 counter increments and usage events persisted.
 - Existing authentication, routing, Redis limiter, and real-HTTPS gateway tests remain in the suite.
 
