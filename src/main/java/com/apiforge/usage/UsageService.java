@@ -53,6 +53,18 @@ public class UsageService {
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.SERVICE_UNAVAILABLE, "Application plan is unavailable"));
 
+        if (!periodStart.equals(subscription.getCurrentPeriodStart())
+                || !periodEnd.equals(subscription.getCurrentPeriodEnd())) {
+            // Update only the period columns so a concurrent ADMIN plan change
+            // cannot be overwritten by a stale managed subscription entity.
+            jdbc.update("""
+                    UPDATE subscriptions
+                    SET current_period_start = ?, current_period_end = ?,
+                        updated_at = CURRENT_TIMESTAMP
+                    WHERE id = ? AND current_period_start <> ?
+                    """, periodStart, periodEnd, subscription.getId(), periodStart);
+        }
+
         jdbc.update("""
                 INSERT INTO monthly_usage (
                     id, application_id, period_start, request_count, quota_limit
