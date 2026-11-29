@@ -29,6 +29,21 @@ CREATE TABLE subscriptions (
         CHECK (current_period_end > current_period_start)
 );
 
+-- Existing applications receive the Free plan when this migration is applied.
+INSERT INTO subscriptions (
+    id, application_id, plan_id, status, current_period_start, current_period_end
+)
+SELECT
+    gen_random_uuid(),
+    a.id,
+    p.id,
+    'ACTIVE',
+    date_trunc('month', CURRENT_DATE)::date,
+    (date_trunc('month', CURRENT_DATE) + INTERVAL '1 month')::date
+FROM applications a
+CROSS JOIN plans p
+WHERE p.code = 'FREE';
+
 CREATE UNIQUE INDEX uq_subscriptions_one_active_per_application
     ON subscriptions(application_id) WHERE status = 'ACTIVE';
 
