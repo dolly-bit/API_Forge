@@ -53,7 +53,7 @@ public class UsageController {
                     "Page must be non-negative and size must be between 1 and 100");
         }
 
-        Page<UsageEvent> result = events.findAllByApplicationIdOrderByRequestedAtDesc(
+        Page<UsageEvent> result = events.findAllByApplicationIdOrderByRequestedAtDescIdDesc(
                 applicationId, PageRequest.of(page, size));
         List<UsageEventResponse> content = result.getContent().stream()
                 .map(UsageEventResponse::from).toList();
