@@ -12,6 +12,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.UUID;
+import java.util.Locale;
 
 @Service
 public class SubscriptionService {
@@ -37,7 +38,7 @@ public class SubscriptionService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
                         "Application not found"));
 
-        Plan plan = plans.findByCodeAndActiveTrue(planCode.trim().toUpperCase())
+        Plan plan = plans.findByCodeAndActiveTrue(planCode.trim().toUpperCase(Locale.ROOT))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
                         "Active plan not found"));
 
