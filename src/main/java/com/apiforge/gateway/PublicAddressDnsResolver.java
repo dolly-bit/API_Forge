@@ -24,6 +24,12 @@ public class PublicAddressDnsResolver implements DnsResolver {
         return addresses;
     }
 
+    @Override
+    public String resolveCanonicalHostname(String host) throws UnknownHostException {
+        // Preserve the configured TLS hostname; socket resolution is handled by resolve().
+        return host;
+    }
+
     private boolean isPublicUnicast(InetAddress address) {
         if (address.isAnyLocalAddress() || address.isLoopbackAddress()
                 || address.isLinkLocalAddress() || address.isSiteLocalAddress()
