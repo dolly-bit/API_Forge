@@ -77,6 +77,21 @@ class RoutingManagementIntegrationTest {
         assertEquals("GET", route.getBody().get("httpMethod").asText());
         assertEquals("/orders", route.getBody().get("upstreamPathPrefix").asText());
 
+        for (String unsafePrefix : new String[]{
+                "/orders/../admin",
+                "/orders/%2e%2e/admin",
+                "/orders/%2Fadmin",
+                "/orders/%252e%252e/admin",
+                "/orders/."
+        }) {
+            ResponseEntity<JsonNode> rejectedPrefix = post(
+                    routesPath(applicationId, upstreamId),
+                    Map.of("routeKey", "unsafe-" + UUID.randomUUID().toString().substring(0, 8),
+                            "httpMethod", "GET", "upstreamPathPrefix", unsafePrefix), ownerToken);
+            assertEquals(HttpStatus.BAD_REQUEST, rejectedPrefix.getStatusCode(),
+                    "Expected unsafe prefix to be rejected: " + unsafePrefix);
+        }
+
         ResponseEntity<JsonNode> sameKeyDifferentMethod = post(
                 routesPath(applicationId, upstreamId),
                 Map.of("routeKey", "orders", "httpMethod", "POST"), ownerToken);
