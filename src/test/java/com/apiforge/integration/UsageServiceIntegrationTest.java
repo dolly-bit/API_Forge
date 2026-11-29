@@ -4,6 +4,7 @@ import com.apiforge.apikey.ApiKey;
 import com.apiforge.apikey.ApiKeyRepository;
 import com.apiforge.application.ApplicationService;
 import com.apiforge.application.PlatformApplication;
+import com.apiforge.subscription.SubscriptionService;
 import com.apiforge.route.ApiRoute;
 import com.apiforge.route.ApiRouteRepository;
 import com.apiforge.upstream.Upstream;
@@ -30,6 +31,7 @@ import java.util.concurrent.Future;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 @Testcontainers
 @SpringBootTest
@@ -56,6 +58,7 @@ class UsageServiceIntegrationTest {
     @Autowired UpstreamRepository upstreams;
     @Autowired ApiRouteRepository routes;
     @Autowired UsageService usage;
+    @Autowired SubscriptionService subscriptions;
 
     @Test
     void concurrentReservationsNeverExceedTheApplicationMonthlyQuota() throws Exception {
@@ -122,4 +125,54 @@ class UsageServiceIntegrationTest {
             executor.shutdownNow();
         }
     }
+    @Test
+    void administrativePlanChangeUpdatesQuotaAndRejectsAnUnsafeDowngrade() {
+        jdbc.update("UPDATE plans SET monthly_request_limit = 10 WHERE code = 'FREE'");
+
+        UUID ownerId = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO platform_users (id, email, display_name, password_hash, role, status)
+                VALUES (?, ?, ?, ?, 'USER', 'ACTIVE')
+                """, ownerId, ownerId + "@plan-change.example.test",
+                "Plan Change Test", "test-password-hash");
+
+        PlatformApplication application = applications.create(
+                ownerId, "Plan change " + ownerId.toString().substring(0, 8), null);
+        UUID applicationId = application.getId();
+        ApiKey apiKey = apiKeys.save(new ApiKey(applicationId, "Plan test key",
+                "af_live_test", UUID.randomUUID().toString().replace("-", "").repeat(2), null));
+        Upstream upstream = upstreams.save(new Upstream(
+                applicationId, "Orders", "https://api.example.com/v1"));
+        ApiRoute route = routes.save(new ApiRoute(
+                applicationId, upstream.getId(), "orders", "GET", "/orders"));
+
+        QuotaReservation reservation = usage.reserve(applicationId, apiKey.getId(),
+                route.getId(), "GET", "orders");
+        assertEquals(true, reservation.allowed());
+
+        subscriptions.assignPlan(applicationId, "PRO");
+        Long upgradedLimit = jdbc.queryForObject("""
+                SELECT quota_limit FROM monthly_usage
+                WHERE application_id = ? AND period_start =
+                    date_trunc('month', CURRENT_DATE)::date
+                """, Long.class, applicationId);
+        assertEquals(100000L, upgradedLimit);
+
+        jdbc.update("""
+                UPDATE monthly_usage SET request_count = 11
+                WHERE application_id = ? AND period_start =
+                    date_trunc('month', CURRENT_DATE)::date
+                """, applicationId);
+
+        assertThrows(org.springframework.web.server.ResponseStatusException.class,
+                () -> subscriptions.assignPlan(applicationId, "FREE"));
+
+        Long retainedLimit = jdbc.queryForObject("""
+                SELECT quota_limit FROM monthly_usage
+                WHERE application_id = ? AND period_start =
+                    date_trunc('month', CURRENT_DATE)::date
+                """, Long.class, applicationId);
+        assertEquals(100000L, retainedLimit);
+    }
+
 }
