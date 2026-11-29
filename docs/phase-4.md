@@ -34,7 +34,7 @@ A fixed window permits boundary bursts: a client may consume nearly one full win
 
 `GatewayServiceTest` verifies that an over-limit request returns 429 with the expected headers and does not contact the upstream, and that a limiter failure returns 503 without contacting the upstream. The HTTPS gateway integration test verifies forwarding still works with the limiter in the request path.
 
-Local verification on commit `c73437ea78bbccce4b72510b1e6fe932b4b29e8e` completed with `mvn --batch-mode verify`: 34 tests, zero failures, zero errors, zero skipped; the Spring Boot JAR was packaged successfully. GitHub Actions passed on that same commit. Subsequent documentation and environment-example corrections require a fresh CI run and local verification before merge.
+Phase 4 was verified on feature commit `4518e220b0bfe6f01a72a86f58cc5e6bad45c6a4` with `mvn --batch-mode verify`: 34 tests, zero failures, zero errors, zero skipped; the Spring Boot JAR was packaged successfully. GitHub Actions also passed on that commit. Phase 4 was subsequently merged into `main` with merge commit `9af184b39f71d71e3b2224a13f7f3facbef08f08`.
 
 ## Scope boundaries
 

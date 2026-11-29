@@ -6,6 +6,8 @@ import com.apiforge.route.ApiRouteRepository;
 import com.apiforge.route.RouteStatus;
 import com.apiforge.upstream.Upstream;
 import com.apiforge.upstream.UpstreamRepository;
+import com.apiforge.usage.QuotaReservation;
+import com.apiforge.usage.UsageService;
 import jakarta.servlet.http.HttpServletRequest;
 import okhttp3.mockwebserver.MockResponse;
 import okhttp3.mockwebserver.MockWebServer;
@@ -97,6 +99,7 @@ class GatewayServiceHttpsIntegrationTest {
                 ApiRouteRepository routes = mock(ApiRouteRepository.class);
                 UpstreamRepository upstreams = mock(UpstreamRepository.class);
                 RedisRateLimiter rateLimiter = mock(RedisRateLimiter.class);
+                UsageService usage = mock(UsageService.class);
 
                 when(apiKeys.authenticate("af_live_test")).thenReturn(Optional.of(
                         new ApiKeyService.AuthenticatedApiKey(UUID.randomUUID(), applicationId)));
@@ -107,12 +110,16 @@ class GatewayServiceHttpsIntegrationTest {
                         .thenReturn(Optional.of(apiRoute));
                 when(rateLimiter.check(any(UUID.class), any(UUID.class)))
                         .thenReturn(new RateLimitDecision(true, 60, 59, 60));
+                when(usage.reserve(any(UUID.class), any(UUID.class), any(UUID.class),
+                        anyString(), anyString())).thenReturn(new QuotaReservation(true, 10000, 9999,
+                        java.time.LocalDate.now(java.time.ZoneOffset.UTC).withDayOfMonth(1).plusMonths(1),
+                        UUID.randomUUID()));
                 when(upstreams.findByIdAndApplicationId(upstreamId, applicationId))
                         .thenReturn(Optional.of(new Upstream(applicationId, "Orders API",
                                 "https://api.example.com:" + upstreamServer.getPort() + "/v1")));
 
                 GatewayService gateway = new GatewayService(
-                        apiKeys, routes, upstreams, realHttpClient, rateLimiter);
+                        apiKeys, routes, upstreams, realHttpClient, rateLimiter, usage);
 
                 MockHttpServletRequest incoming = new MockHttpServletRequest();
                 incoming.setMethod("POST");

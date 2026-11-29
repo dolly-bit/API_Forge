@@ -4,6 +4,8 @@ import com.apiforge.apikey.ApiKeyService;
 import com.apiforge.route.ApiRoute;
 import com.apiforge.route.ApiRouteRepository;
 import com.apiforge.route.RouteStatus;
+import com.apiforge.usage.QuotaReservation;
+import com.apiforge.usage.UsageService;
 import com.apiforge.upstream.UpstreamRepository;
 import jakarta.servlet.http.HttpServletRequest;
 import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
@@ -24,6 +26,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Optional;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -39,6 +43,7 @@ class GatewayServiceTest {
     @Mock UpstreamRepository upstreams;
     @Mock CloseableHttpClient httpClient;
     @Mock RedisRateLimiter rateLimiter;
+    @Mock UsageService usage;
     @Mock HttpServletRequest request;
 
     @InjectMocks GatewayService gateway;
@@ -47,6 +52,11 @@ class GatewayServiceTest {
     void allowRequestsByDefault() {
         lenient().when(rateLimiter.check(any(UUID.class), any(UUID.class)))
                 .thenReturn(new RateLimitDecision(true, 60, 59, 60));
+        lenient().when(usage.reserve(any(UUID.class), any(UUID.class), any(UUID.class),
+                        anyString(), anyString()))
+                .thenAnswer(invocation -> new QuotaReservation(true, 10000, 9999,
+                        LocalDate.now(ZoneOffset.UTC).withDayOfMonth(1).plusMonths(1),
+                        UUID.randomUUID()));
     }
 
     @Test
@@ -150,6 +160,7 @@ class GatewayServiceTest {
         org.junit.jupiter.api.Assertions.assertNull(forwarded.getFirstHeader("X-API-Key"));
         org.junit.jupiter.api.Assertions.assertNull(forwarded.getFirstHeader("Authorization"));
         org.junit.jupiter.api.Assertions.assertNull(forwarded.getFirstHeader("X-Client-Internal"));
+        verify(usage).finish(any(UUID.class), eq(200), anyLong(), eq(false));
     }
 
     @Test
@@ -175,7 +186,7 @@ class GatewayServiceTest {
                 () -> gateway.forward("orders", incoming));
 
         assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
-        verifyNoInteractions(httpClient);
+        verifyNoInteractions(httpClient, usage);
     }
 
     @Test
@@ -207,6 +218,69 @@ class GatewayServiceTest {
         assertEquals("0", response.getHeaders().getFirst("RateLimit-Remaining"));
         assertEquals("17", response.getHeaders().getFirst("RateLimit-Reset"));
         assertEquals("17", response.getHeaders().getFirst("Retry-After"));
+        verifyNoInteractions(httpClient, usage);
+    }
+
+    @Test
+    void rejectsRequestsWhenMonthlyApplicationQuotaIsExhausted() {
+        UUID applicationId = UUID.randomUUID();
+        UUID keyId = UUID.randomUUID();
+        UUID upstreamId = UUID.randomUUID();
+        ApiRoute route = new ApiRoute(applicationId, upstreamId, "orders", "GET", "/orders");
+        when(apiKeys.authenticate("af_live_test")).thenReturn(Optional.of(
+                new ApiKeyService.AuthenticatedApiKey(keyId, applicationId)));
+        when(routes.findByApplicationIdAndRouteKeyAndHttpMethodAndStatus(
+                applicationId, "orders", "GET", RouteStatus.ACTIVE)).thenReturn(Optional.of(route));
+        when(upstreams.findByIdAndApplicationId(upstreamId, applicationId))
+                .thenReturn(Optional.of(new com.apiforge.upstream.Upstream(
+                        applicationId, "Orders API", "https://api.example.com/v1")));
+        when(usage.reserve(applicationId, keyId, route.getId(), "GET", "orders"))
+                .thenReturn(new QuotaReservation(false, 10000, 0,
+                        LocalDate.now(ZoneOffset.UTC).withDayOfMonth(1).plusMonths(1), null));
+
+        MockHttpServletRequest incoming = new MockHttpServletRequest();
+        incoming.setMethod("GET");
+        incoming.setRequestURI("/gateway/orders/items");
+        incoming.addHeader("X-API-Key", "af_live_test");
+        incoming.setContent(new byte[0]);
+
+        ResponseEntity<byte[]> response = gateway.forward("orders", incoming);
+
+        assertEquals(HttpStatus.TOO_MANY_REQUESTS, response.getStatusCode());
+        assertEquals("{\"error\":\"monthly_quota_exceeded\"}",
+                new String(response.getBody(), java.nio.charset.StandardCharsets.UTF_8));
+        assertEquals("10000", response.getHeaders().getFirst("X-Quota-Limit"));
+        assertEquals("0", response.getHeaders().getFirst("X-Quota-Remaining"));
+        verifyNoInteractions(httpClient);
+    }
+
+    @Test
+    void failsClosedWhenMonthlyUsageStoreIsUnavailable() {
+        UUID applicationId = UUID.randomUUID();
+        UUID keyId = UUID.randomUUID();
+        UUID upstreamId = UUID.randomUUID();
+        ApiRoute route = new ApiRoute(applicationId, upstreamId, "orders", "GET", "/orders");
+        when(apiKeys.authenticate("af_live_test")).thenReturn(Optional.of(
+                new ApiKeyService.AuthenticatedApiKey(keyId, applicationId)));
+        when(routes.findByApplicationIdAndRouteKeyAndHttpMethodAndStatus(
+                applicationId, "orders", "GET", RouteStatus.ACTIVE)).thenReturn(Optional.of(route));
+        when(upstreams.findByIdAndApplicationId(upstreamId, applicationId))
+                .thenReturn(Optional.of(new com.apiforge.upstream.Upstream(
+                        applicationId, "Orders API", "https://api.example.com/v1")));
+        when(usage.reserve(applicationId, keyId, route.getId(), "GET", "orders"))
+                .thenThrow(new org.springframework.dao.DataAccessResourceFailureException(
+                        "PostgreSQL unavailable"));
+
+        MockHttpServletRequest incoming = new MockHttpServletRequest();
+        incoming.setMethod("GET");
+        incoming.setRequestURI("/gateway/orders/items");
+        incoming.addHeader("X-API-Key", "af_live_test");
+        incoming.setContent(new byte[0]);
+
+        ResponseStatusException error = assertThrows(ResponseStatusException.class,
+                () -> gateway.forward("orders", incoming));
+
+        assertEquals(HttpStatus.SERVICE_UNAVAILABLE, error.getStatusCode());
         verifyNoInteractions(httpClient);
     }
 
@@ -266,6 +340,7 @@ class GatewayServiceTest {
                 () -> gateway.forward("orders", incoming));
 
         assertEquals(HttpStatus.GATEWAY_TIMEOUT, error.getStatusCode());
+        verify(usage).finish(any(UUID.class), eq(504), anyLong(), eq(true));
     }
 
     @Test

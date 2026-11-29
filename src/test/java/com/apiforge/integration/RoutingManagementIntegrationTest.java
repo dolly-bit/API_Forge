@@ -12,6 +12,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.PostgreSQLContainer;
@@ -48,6 +49,9 @@ class RoutingManagementIntegrationTest {
     @Autowired
     private TestRestTemplate rest;
 
+    @Autowired
+    private JdbcTemplate jdbc;
+
     @LocalServerPort
     private int port;
 
@@ -60,6 +64,44 @@ class RoutingManagementIntegrationTest {
                 Map.of("name", "Gateway App"), ownerToken);
         assertEquals(HttpStatus.CREATED, application.getStatusCode());
         String applicationId = application.getBody().get("id").asText();
+
+        ResponseEntity<JsonNode> plans = get("/api/v1/plans", ownerToken);
+        assertEquals(HttpStatus.OK, plans.getStatusCode());
+        assertTrue(plans.getBody().isArray());
+        assertTrue(plans.getBody().size() >= 3);
+
+        ResponseEntity<JsonNode> subscription = get(
+                "/api/v1/applications/" + applicationId + "/subscription", ownerToken);
+        assertEquals(HttpStatus.OK, subscription.getStatusCode());
+        assertEquals("FREE", subscription.getBody().get("planCode").asText());
+        assertEquals(10000, subscription.getBody().get("monthlyRequestLimit").asLong());
+
+        ResponseEntity<JsonNode> usage = get(
+                "/api/v1/applications/" + applicationId + "/usage", ownerToken);
+        assertEquals(HttpStatus.OK, usage.getStatusCode());
+        assertEquals(0, usage.getBody().get("consumed").asLong());
+        assertEquals(10000, usage.getBody().get("remaining").asLong());
+
+        ResponseEntity<JsonNode> otherOwnerSubscription = get(
+                "/api/v1/applications/" + applicationId + "/subscription", otherToken);
+        assertEquals(HttpStatus.NOT_FOUND, otherOwnerSubscription.getStatusCode());
+
+        String adminPath = "/api/v1/admin/applications/" + applicationId + "/subscription/plan";
+        ResponseEntity<JsonNode> forbiddenPlanChange = exchange(
+                adminPath, HttpMethod.PUT, Map.of("planCode", "PRO"), ownerToken);
+        assertEquals(HttpStatus.FORBIDDEN, forbiddenPlanChange.getStatusCode());
+
+        String adminToken = registerAdminAndGetToken();
+        ResponseEntity<JsonNode> planChange = exchange(
+                adminPath, HttpMethod.PUT, Map.of("planCode", "PRO"), adminToken);
+        assertEquals(HttpStatus.OK, planChange.getStatusCode());
+
+        subscription = get("/api/v1/applications/" + applicationId + "/subscription", ownerToken);
+        assertEquals("PRO", subscription.getBody().get("planCode").asText());
+        assertEquals(100000, subscription.getBody().get("monthlyRequestLimit").asLong());
+
+        usage = get("/api/v1/applications/" + applicationId + "/usage", ownerToken);
+        assertEquals(100000, usage.getBody().get("remaining").asLong());
 
         ResponseEntity<JsonNode> upstream = post(
                 "/api/v1/applications/" + applicationId + "/upstreams",
@@ -140,6 +182,20 @@ class RoutingManagementIntegrationTest {
                         "displayName", label, "password", "Integration!Test2026"), null);
         assertEquals(HttpStatus.CREATED, response.getStatusCode());
         return response.getBody().get("accessToken").asText();
+    }
+
+    private String registerAdminAndGetToken() {
+        String email = "admin-" + UUID.randomUUID() + "@example.com";
+        String password = "Integration!Admin2026";
+        ResponseEntity<JsonNode> registration = post("/api/v1/auth/register",
+                Map.of("email", email, "displayName", "Integration Admin",
+                        "password", password), null);
+        assertEquals(HttpStatus.CREATED, registration.getStatusCode());
+        jdbc.update("UPDATE platform_users SET role = 'ADMIN' WHERE email = ?", email);
+        ResponseEntity<JsonNode> login = post("/api/v1/auth/login",
+                Map.of("email", email, "password", password), null);
+        assertEquals(HttpStatus.OK, login.getStatusCode());
+        return login.getBody().get("accessToken").asText();
     }
 
     private String routesPath(String applicationId, String upstreamId) {
