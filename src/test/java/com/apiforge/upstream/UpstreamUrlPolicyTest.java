@@ -32,6 +32,14 @@ class UpstreamUrlPolicyTest {
                 () -> policy.validateAndNormalize("https://user:secret@api.example.com"));
         assertThrows(ResponseStatusException.class,
                 () -> policy.validateAndNormalize("https://api.example.com?token=secret"));
+        assertThrows(ResponseStatusException.class,
+                () -> policy.validateAndNormalize("https://api.example.com/v1%2fadmin"));
+        assertThrows(ResponseStatusException.class,
+                () -> policy.validateAndNormalize("https://api.example.com/v1%5cadmin"));
+        assertThrows(ResponseStatusException.class,
+                () -> policy.validateAndNormalize("https://api.example.com/v1%252e%252e/admin"));
+        assertThrows(ResponseStatusException.class,
+                () -> policy.validateAndNormalize("https://api.example.com/v1//admin"));
     }
 
     @Test
