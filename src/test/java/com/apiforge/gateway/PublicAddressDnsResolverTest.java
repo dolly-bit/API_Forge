@@ -1,0 +1,24 @@
+package com.apiforge.gateway;
+
+import org.junit.jupiter.api.Test;
+
+import java.net.UnknownHostException;
+
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+class PublicAddressDnsResolverTest {
+
+    private final PublicAddressDnsResolver resolver = new PublicAddressDnsResolver();
+
+    @Test
+    void rejectsLoopbackHostnamesBeforeSocketConnection() {
+        assertThrows(UnknownHostException.class, () -> resolver.resolve("localhost"));
+    }
+
+    @Test
+    void rejectsPrivateIpv4Literals() {
+        assertThrows(UnknownHostException.class, () -> resolver.resolve("127.0.0.1"));
+        assertThrows(UnknownHostException.class, () -> resolver.resolve("10.0.0.1"));
+        assertThrows(UnknownHostException.class, () -> resolver.resolve("192.168.1.10"));
+    }
+}
