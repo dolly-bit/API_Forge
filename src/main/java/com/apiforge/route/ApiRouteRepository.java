@@ -13,4 +13,6 @@ public interface ApiRouteRepository extends JpaRepository<ApiRoute, UUID> {
             UUID applicationId, String routeKey, String httpMethod);
     Optional<ApiRoute> findByIdAndApplicationIdAndUpstreamId(
             UUID id, UUID applicationId, UUID upstreamId);
+    Optional<ApiRoute> findByApplicationIdAndRouteKeyAndHttpMethodAndStatus(
+            UUID applicationId, String routeKey, String httpMethod, RouteStatus status);
 }
