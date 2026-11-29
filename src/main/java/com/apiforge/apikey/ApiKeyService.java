@@ -68,15 +68,31 @@ public class ApiKeyService {
         key.revoke(Instant.now());
     }
 
+    /**
+     * Authenticates a gateway key and returns its application scope.
+     * A key is unusable when its application is missing or inactive.
+     */
+    @Transactional
+    public java.util.Optional<AuthenticatedApiKey> authenticate(String rawKey) {
+        if (rawKey == null || !rawKey.startsWith(KEY_PREFIX)) {
+            return java.util.Optional.empty();
+        }
+
+        Instant now = Instant.now();
+        return apiKeys.findByKeyHashAndStatus(sha256(rawKey), ApiKeyStatus.ACTIVE)
+                .filter(key -> key.getExpiresAt() == null || key.getExpiresAt().isAfter(now))
+                .filter(key -> applications.findById(key.getApplicationId())
+                        .filter(application -> "ACTIVE".equals(application.getStatus()))
+                        .isPresent())
+                .map(key -> {
+                    key.markUsed(now);
+                    return new AuthenticatedApiKey(key.getId(), key.getApplicationId());
+                });
+    }
+
     @Transactional
     public boolean isValid(String rawKey) {
-        if (rawKey == null || !rawKey.startsWith(KEY_PREFIX)) return false;
-        return apiKeys.findByKeyHashAndStatus(sha256(rawKey), ApiKeyStatus.ACTIVE)
-                .filter(key -> key.getExpiresAt() == null || key.getExpiresAt().isAfter(Instant.now()))
-                .map(key -> {
-                    key.markUsed(Instant.now());
-                    return true;
-                }).orElse(false);
+        return authenticate(rawKey).isPresent();
     }
 
     private void requireOwnedApplication(UUID ownerId, UUID applicationId) {
@@ -92,6 +108,8 @@ public class ApiKeyService {
             throw new IllegalStateException("SHA-256 is unavailable", exception);
         }
     }
+
+    public record AuthenticatedApiKey(UUID keyId, UUID applicationId) { }
 
     public record CreatedApiKey(UUID id, String name, String keyPrefix, String apiKey,
                                 Instant expiresAt, Instant createdAt) { }

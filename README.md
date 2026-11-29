@@ -4,9 +4,9 @@ APIForge is a developer-facing API access platform. It is being built in milesto
 
 ## Current milestone
 
-**Phase 2 — Authentication, authorization, and API keys (implementation branch)**
+**Phase 3 — API gateway and upstream routing (in progress)**
 
-The platform supports account registration and login, stateless JWT access tokens, role-based authorization, application ownership, and application-scoped API key creation, listing, validation, and revocation.
+Phase 2 is merged into `main`: the platform supports account registration and login, stateless JWT access tokens, role-based authorization, application ownership, and application-scoped API key creation, listing, validation, and revocation. Phase 3 adds a bounded reverse-proxy gateway with API-key authentication and owner-managed upstream routes.
 
 ## Stack
 
@@ -92,6 +92,19 @@ Registration and login return a short-lived JWT. Passwords are hashed with BCryp
 - `DELETE /api/v1/applications/{applicationId}/keys/{keyId}` — revoke a key.
 
 An API key is returned in plaintext only when created. APIForge stores only its SHA-256 hash and a short display prefix. The key cannot be retrieved later. Expired and revoked keys fail validation. API keys are scoped to an application owned by the authenticated user.
+
+### Upstreams, routes, and gateway (Phase 3)
+
+- `POST/GET /api/v1/applications/{applicationId}/upstreams` — create and list upstream services.
+- `PATCH /api/v1/applications/{applicationId}/upstreams/{upstreamId}/status` — enable or disable an upstream.
+- `POST/GET /api/v1/applications/{applicationId}/upstreams/{upstreamId}/routes` — create and list method-aware routes.
+- `PATCH /api/v1/applications/{applicationId}/upstreams/{upstreamId}/routes/{routeId}/status` — enable or disable a route.
+
+Set `GATEWAY_ALLOWED_HOSTS` to a comma-separated list of exact hostnames (for example, `api.example.com,files.example.com`). Upstream URLs must use HTTPS, and an empty allowlist rejects every destination. The gateway also validates DNS results through the resolver used for the actual outbound socket connection and rejects known non-public address ranges. This is defense in depth, not a complete SSRF guarantee; production deployments still need outbound network restrictions.
+
+### Calling a configured route
+
+Clients call `/gateway/{routeKey}/...` with `X-API-Key: af_live_...`. The route is selected by application scope and HTTP method; the caller cannot provide an upstream hostname. The gateway limits request bodies to 1 MiB and upstream response bodies to 5 MiB, strips platform credentials and hop-by-hop headers, and disables upstream redirects.
 
 ## Security configuration
 

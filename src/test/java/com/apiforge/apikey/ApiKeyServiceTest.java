@@ -24,6 +24,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -75,14 +76,35 @@ class ApiKeyServiceTest {
         String rawKey = "af_live_test-client-key";
         String expectedHash = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
                 .digest(rawKey.getBytes(StandardCharsets.UTF_8)));
-        ApiKey storedKey = new ApiKey(UUID.randomUUID(), "Production", "af_live_test", expectedHash, null);
+        UUID applicationId = UUID.randomUUID();
+        ApiKey storedKey = new ApiKey(applicationId, "Production", "af_live_test", expectedHash, null);
         when(apiKeys.findByKeyHashAndStatus(expectedHash, ApiKeyStatus.ACTIVE))
                 .thenReturn(Optional.of(storedKey));
+        when(applications.findById(applicationId))
+                .thenReturn(Optional.of(new PlatformApplication(UUID.randomUUID(), "active-app", null)));
 
         ApiKeyService service = new ApiKeyService(apiKeys, applications);
         assertTrue(service.isValid(rawKey));
+        assertEquals(applicationId, service.authenticate(rawKey).orElseThrow().applicationId());
         assertFalse(service.isValid("invalid-prefix"));
-        verify(apiKeys).findByKeyHashAndStatus(expectedHash, ApiKeyStatus.ACTIVE);
+        verify(apiKeys, times(2)).findByKeyHashAndStatus(expectedHash, ApiKeyStatus.ACTIVE);
         verify(apiKeys, never()).findByKeyHashAndStatus(eq(rawKey), any(ApiKeyStatus.class));
+    }
+
+    @Test
+    void validatorRejectsKeysForInactiveApplications() throws Exception {
+        String rawKey = "af_live_inactive-app-key";
+        String hash = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                .digest(rawKey.getBytes(StandardCharsets.UTF_8)));
+        UUID applicationId = UUID.randomUUID();
+        ApiKey storedKey = new ApiKey(applicationId, "Production", "af_live_test", hash, null);
+        PlatformApplication inactive = org.mockito.Mockito.mock(PlatformApplication.class);
+        when(inactive.getStatus()).thenReturn("SUSPENDED");
+        when(apiKeys.findByKeyHashAndStatus(hash, ApiKeyStatus.ACTIVE))
+                .thenReturn(Optional.of(storedKey));
+        when(applications.findById(applicationId)).thenReturn(Optional.of(inactive));
+
+        ApiKeyService service = new ApiKeyService(apiKeys, applications);
+        assertFalse(service.authenticate(rawKey).isPresent());
     }
 }
