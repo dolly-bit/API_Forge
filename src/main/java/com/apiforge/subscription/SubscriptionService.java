@@ -49,11 +49,11 @@ public class SubscriptionService {
         LocalDate periodStart = LocalDate.now(ZoneOffset.UTC).withDayOfMonth(1);
         LocalDate periodEnd = periodStart.plusMonths(1);
 
-        Integer currentUsage = jdbc.query("""
+        Long currentUsage = jdbc.query("""
                 SELECT request_count
                 FROM monthly_usage
                 WHERE application_id = ? AND period_start = ?
-                """, rs -> rs.next() ? rs.getInt(1) : null, applicationId, periodStart);
+                """, rs -> rs.next() ? rs.getLong(1) : null, applicationId, periodStart);
 
         if (currentUsage != null && currentUsage > plan.getMonthlyRequestLimit()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
