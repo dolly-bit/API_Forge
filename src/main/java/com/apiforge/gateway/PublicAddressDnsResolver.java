@@ -44,7 +44,7 @@ public class PublicAddressDnsResolver implements DnsResolver {
             if (a == 172 && second >= 16 && second <= 31) return false;
             if (a == 192 && second == 168) return false;
             if (a == 192 && second == 0) return false;
-            if (a == 192 && second == 0 && third == 2) return false;
+            if (a == 192 && second == 88 && third == 99) return false;
             if (a == 198 && (second == 18 || second == 19 || second == 51)) return false;
             if (a == 203 && second == 0 && third == 113) return false;
             return true;
@@ -55,7 +55,10 @@ public class PublicAddressDnsResolver implements DnsResolver {
         int first = b[0] & 255;
         if ((first & 0xE0) != 0x20) return false;
         if ((b[0] & 255) == 0x20 && (b[1] & 255) == 0x01
-                && (b[2] & 255) == 0x0D && (b[3] & 255) == 0xB8) return false;
+                && (b[2] & 0xFE) == 0x00) return false; // IETF special-purpose 2001::/23
+        if ((b[0] & 255) == 0x20 && (b[1] & 255) == 0x02) return false; // 6to4
+        if ((b[0] & 255) == 0x00 && (b[1] & 255) == 0x64
+                && (b[2] & 255) == 0xFF && (b[3] & 255) == 0x9B) return false; // NAT64
         return true;
     }
 }
