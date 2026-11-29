@@ -54,7 +54,9 @@ public class UpstreamUrlPolicy {
         }
 
         String path = uri.getRawPath() == null ? "" : uri.getRawPath();
-        if (path.contains("\\") || path.contains("%2e") || path.contains("%2E")) {
+        String lowerPath = path.toLowerCase(Locale.ROOT);
+        boolean ambiguousEncoding = lowerPath.matches(".*%(2e|2f|5c|25).*");
+        if (path.indexOf((char) 92) >= 0 || path.contains("//") || ambiguousEncoding) {
             throw invalidDestination();
         }
 
