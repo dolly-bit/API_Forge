@@ -47,9 +47,9 @@ Initial implementation is present on `feature/phase-3-api-gateway`:
 - Use Apache HttpClient 5 with pooled connections, 3-second connect timeout, 10-second socket/response timeout, disabled redirects, and disabled cookie management/retries.
 - Bound inbound request bodies to 1 MiB and upstream response bodies to 5 MiB.
 - Strip `X-API-Key`, `Authorization`, `Cookie`, hop-by-hop headers, and `X-Forwarded-*` request headers.
-- Resolve DNS through a custom Apache `DnsResolver` used by the actual socket connection; reject loopback, private, link-local, multicast, and other non-public address classes. TLS still uses the configured hostname.
+- Resolve DNS through a custom Apache `DnsResolver` used by the actual socket connection; reject known loopback, private, link-local, multicast, CGNAT, documentation, and transition ranges. TLS still uses the configured hostname. This application-level deny-list is defense in depth, not a substitute for deployment-level outbound network controls.
 - Map upstream timeouts to 504 and other upstream failures to 502.
-- GitHub Actions currently verifies 21 tests, including gateway routing/credential-filtering unit tests and DNS rejection tests.
+- GitHub Actions currently verifies 22 tests, including gateway routing/credential-filtering unit tests and DNS rejection tests.
 
 Still outstanding before calling Phase 3B complete:
 
