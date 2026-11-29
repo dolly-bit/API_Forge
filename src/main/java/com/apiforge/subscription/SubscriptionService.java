@@ -49,22 +49,29 @@ public class SubscriptionService {
         LocalDate periodStart = LocalDate.now(ZoneOffset.UTC).withDayOfMonth(1);
         LocalDate periodEnd = periodStart.plusMonths(1);
 
-        Long currentUsage = jdbc.query("""
-                SELECT request_count
-                FROM monthly_usage
-                WHERE application_id = ? AND period_start = ?
-                """, rs -> rs.next() ? rs.getLong(1) : null, applicationId, periodStart);
+        // Ensure a usage row exists before changing the plan. This makes the plan
+        // update race safely with first-use quota initialization in UsageService.
+        jdbc.update("""
+                INSERT INTO monthly_usage (
+                    id, application_id, period_start, request_count, quota_limit
+                )
+                VALUES (?, ?, ?, 0, ?)
+                ON CONFLICT (application_id, period_start) DO NOTHING
+                """, UUID.randomUUID(), applicationId, periodStart, plan.getMonthlyRequestLimit());
 
-        if (currentUsage != null && currentUsage > plan.getMonthlyRequestLimit()) {
+        int updated = jdbc.update("""
+                UPDATE monthly_usage
+                SET quota_limit = ?, updated_at = CURRENT_TIMESTAMP
+                WHERE application_id = ?
+                  AND period_start = ?
+                  AND request_count <= ?
+                """, plan.getMonthlyRequestLimit(), applicationId, periodStart,
+                plan.getMonthlyRequestLimit());
+
+        if (updated != 1) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "The new plan quota is below the application's requests already consumed this month");
         }
-
-        jdbc.update("""
-                UPDATE monthly_usage
-                SET quota_limit = ?, updated_at = CURRENT_TIMESTAMP
-                WHERE application_id = ? AND period_start = ?
-                """, plan.getMonthlyRequestLimit(), applicationId, periodStart);
 
         subscription.changePlan(plan.getId());
         subscription.rollPeriod(periodStart, periodEnd);
