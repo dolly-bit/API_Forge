@@ -7,6 +7,8 @@ import com.apiforge.route.RouteStatus;
 import com.apiforge.upstream.Upstream;
 import com.apiforge.upstream.UpstreamRepository;
 import com.apiforge.upstream.UpstreamStatus;
+import com.apiforge.usage.QuotaReservation;
+import com.apiforge.usage.UsageService;
 import jakarta.servlet.http.HttpServletRequest;
 import org.apache.hc.client5.http.classic.methods.HttpUriRequestBase;
 import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
@@ -22,6 +24,12 @@ import org.springframework.web.server.ResponseStatusException;
 import java.io.IOException;
 import java.io.InterruptedIOException;
 import java.net.URI;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import java.util.Enumeration;
 import java.util.Locale;
 import java.util.Set;
@@ -29,6 +37,7 @@ import java.util.Set;
 @Service
 public class GatewayService {
 
+    private static final Logger log = LoggerFactory.getLogger(GatewayService.class);
     private static final int MAX_REQUEST_BYTES = 1_048_576;
     private static final int MAX_RESPONSE_BYTES = 5_242_880;
     private static final Set<String> BLOCKED_REQUEST_HEADERS = Set.of(
@@ -45,15 +54,17 @@ public class GatewayService {
     private final UpstreamRepository upstreams;
     private final CloseableHttpClient httpClient;
     private final RedisRateLimiter rateLimiter;
+    private final UsageService usage;
 
     public GatewayService(ApiKeyService apiKeys, ApiRouteRepository routes,
                           UpstreamRepository upstreams, CloseableHttpClient httpClient,
-                          RedisRateLimiter rateLimiter) {
+                          RedisRateLimiter rateLimiter, UsageService usage) {
         this.apiKeys = apiKeys;
         this.routes = routes;
         this.upstreams = upstreams;
         this.httpClient = httpClient;
         this.rateLimiter = rateLimiter;
+        this.usage = usage;
     }
 
     public ResponseEntity<byte[]> forward(String routeKey, HttpServletRequest incoming) {
@@ -91,12 +102,23 @@ public class GatewayService {
         HttpUriRequestBase outgoing = new HttpUriRequestBase(method, target);
         copyRequestHeaders(incoming, outgoing);
 
-        if (body.length > 0 && allowsBody(method)) {
-            String contentType = incoming.getContentType();
-            outgoing.setEntity(new ByteArrayEntity(body,
-                    contentType == null ? ContentType.APPLICATION_OCTET_STREAM : ContentType.parse(contentType)));
+        final QuotaReservation quota;
+        try {
+            quota = usage.reserve(authenticated.applicationId(), authenticated.keyId(),
+                    route.getId(), method, route.getRouteKey());
+        } catch (DataAccessException | IllegalStateException exception) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "Monthly usage accounting is temporarily unavailable");
         }
 
+        if (!quota.allowed()) {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                    .headers(quotaHeaders(quota))
+                    .body("{\"error\":\"monthly_quota_exceeded\"}".getBytes(
+                            java.nio.charset.StandardCharsets.UTF_8));
+        }
+
+        long startedAt = System.nanoTime();
         try {
             return httpClient.execute(outgoing, response -> {
                 byte[] responseBody;
@@ -107,7 +129,8 @@ public class GatewayService {
                         responseBody = stream.readNBytes(MAX_RESPONSE_BYTES + 1);
                     }
                     if (responseBody.length > MAX_RESPONSE_BYTES) {
-                        throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Upstream response exceeded the configured limit");
+                        throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
+                                "Upstream response exceeded the configured limit");
                     }
                 }
 
@@ -125,15 +148,51 @@ public class GatewayService {
                     }
                 }
                 headers.putAll(rateLimitHeaders(rateLimit));
+                headers.putAll(quotaHeaders(quota));
+                finishUsage(quota.eventId(), response.getCode(), elapsedMillis(startedAt), false);
                 return ResponseEntity.status(response.getCode()).headers(headers).body(responseBody);
             });
         } catch (ResponseStatusException exception) {
+            finishUsage(quota.eventId(), exception.getStatusCode().value(),
+                    elapsedMillis(startedAt), false);
             throw exception;
         } catch (InterruptedIOException exception) {
             // Includes socket, connection-establishment, and connection-pool acquisition timeouts.
+            finishUsage(quota.eventId(), HttpStatus.GATEWAY_TIMEOUT.value(),
+                    elapsedMillis(startedAt), true);
             throw new ResponseStatusException(HttpStatus.GATEWAY_TIMEOUT, "Upstream request timed out");
         } catch (IOException | RuntimeException exception) {
+            finishUsage(quota.eventId(), HttpStatus.BAD_GATEWAY.value(),
+                    elapsedMillis(startedAt), true);
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Upstream request failed");
+        }
+    }
+
+    private HttpHeaders quotaHeaders(QuotaReservation decision) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.set("X-Quota-Limit", Long.toString(decision.limit()));
+        headers.set("X-Quota-Remaining", Long.toString(decision.remaining()));
+        headers.set("X-Quota-Reset", Long.toString(
+                Math.max(0, Duration.between(Instant.now(),
+                        decision.resetsOn().atStartOfDay().toInstant(ZoneOffset.UTC)).getSeconds())));
+        headers.set("X-Quota-Reset-Date", decision.resetsOn().toString());
+        if (!decision.allowed()) {
+            headers.set("Retry-After", headers.getFirst("X-Quota-Reset"));
+            headers.setContentType(org.springframework.http.MediaType.APPLICATION_JSON);
+        }
+        return headers;
+    }
+
+    private long elapsedMillis(long startedAt) {
+        return Math.max(0, Duration.ofNanos(System.nanoTime() - startedAt).toMillis());
+    }
+
+    private void finishUsage(UUID eventId, int status, long durationMs, boolean interrupted) {
+        try {
+            usage.finish(eventId, status, durationMs, interrupted);
+        } catch (RuntimeException exception) {
+            // The reservation remains durable and the pending event can be reconciled later.
+            log.error("Unable to finalize usage event {}", eventId, exception);
         }
     }
 
