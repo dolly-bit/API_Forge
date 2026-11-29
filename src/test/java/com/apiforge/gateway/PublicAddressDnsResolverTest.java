@@ -21,4 +21,12 @@ class PublicAddressDnsResolverTest {
         assertThrows(UnknownHostException.class, () -> resolver.resolve("10.0.0.1"));
         assertThrows(UnknownHostException.class, () -> resolver.resolve("192.168.1.10"));
     }
+    @Test
+    void rejectsSpecialPurposeIpv6AndTransitionAddresses() {
+        assertThrows(UnknownHostException.class, () -> resolver.resolve("2001:db8::1"));
+        assertThrows(UnknownHostException.class, () -> resolver.resolve("2001:0::1"));
+        assertThrows(UnknownHostException.class, () -> resolver.resolve("2002::1"));
+        assertThrows(UnknownHostException.class, () -> resolver.resolve("64:ff9b::a00:1"));
+    }
+
 }
