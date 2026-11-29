@@ -19,6 +19,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
+import java.io.InterruptedIOException;
 import java.net.URI;
 import java.util.Enumeration;
 import java.util.Locale;
@@ -108,7 +109,8 @@ public class GatewayService {
             });
         } catch (ResponseStatusException exception) {
             throw exception;
-        } catch (java.net.SocketTimeoutException exception) {
+        } catch (InterruptedIOException exception) {
+            // Includes socket, connection-establishment, and connection-pool acquisition timeouts.
             throw new ResponseStatusException(HttpStatus.GATEWAY_TIMEOUT, "Upstream request timed out");
         } catch (IOException | RuntimeException exception) {
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Upstream request failed");
