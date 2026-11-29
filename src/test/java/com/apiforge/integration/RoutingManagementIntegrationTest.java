@@ -61,6 +61,27 @@ class RoutingManagementIntegrationTest {
         assertEquals(HttpStatus.CREATED, application.getStatusCode());
         String applicationId = application.getBody().get("id").asText();
 
+        ResponseEntity<JsonNode> plans = get("/api/v1/plans", ownerToken);
+        assertEquals(HttpStatus.OK, plans.getStatusCode());
+        assertTrue(plans.getBody().isArray());
+        assertTrue(plans.getBody().size() >= 3);
+
+        ResponseEntity<JsonNode> subscription = get(
+                "/api/v1/applications/" + applicationId + "/subscription", ownerToken);
+        assertEquals(HttpStatus.OK, subscription.getStatusCode());
+        assertEquals("FREE", subscription.getBody().get("planCode").asText());
+        assertEquals(10000, subscription.getBody().get("monthlyRequestLimit").asLong());
+
+        ResponseEntity<JsonNode> usage = get(
+                "/api/v1/applications/" + applicationId + "/usage", ownerToken);
+        assertEquals(HttpStatus.OK, usage.getStatusCode());
+        assertEquals(0, usage.getBody().get("consumed").asLong());
+        assertEquals(10000, usage.getBody().get("remaining").asLong());
+
+        ResponseEntity<JsonNode> otherOwnerSubscription = get(
+                "/api/v1/applications/" + applicationId + "/subscription", otherToken);
+        assertEquals(HttpStatus.NOT_FOUND, otherOwnerSubscription.getStatusCode());
+
         ResponseEntity<JsonNode> upstream = post(
                 "/api/v1/applications/" + applicationId + "/upstreams",
                 Map.of("name", "Orders API", "baseUrl", "https://api.example.com/v1"), ownerToken);
