@@ -7,6 +7,13 @@ import com.apiforge.route.RouteStatus;
 import com.apiforge.upstream.UpstreamRepository;
 import jakarta.servlet.http.HttpServletRequest;
 import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
+import org.apache.hc.core5.http.ContentType;
+import org.apache.hc.core5.http.io.HttpClientResponseHandler;
+import org.apache.hc.core5.http.io.entity.StringEntity;
+import org.apache.hc.core5.http.message.BasicClassicHttpResponse;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.http.ResponseEntity;
+import org.apache.hc.client5.http.classic.methods.HttpUriRequestBase;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -21,6 +28,7 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.*;
+import static org.mockito.ArgumentMatchers.any;
 
 @ExtendWith(MockitoExtension.class)
 class GatewayServiceTest {
@@ -81,4 +89,49 @@ class GatewayServiceTest {
         assertEquals(HttpStatus.NOT_FOUND, error.getStatusCode());
         verifyNoInteractions(httpClient);
     }
+    @Test
+    void forwardsOnlyToTheResolvedUpstreamAndStripsPlatformCredentials() throws Exception {
+        UUID applicationId = UUID.randomUUID();
+        UUID upstreamId = UUID.randomUUID();
+        ApiRoute route = new ApiRoute(applicationId, upstreamId, "orders", "GET", "/orders");
+        when(apiKeys.authenticate("af_live_test")).thenReturn(Optional.of(
+                new ApiKeyService.AuthenticatedApiKey(UUID.randomUUID(), applicationId)));
+        when(routes.findByApplicationIdAndRouteKeyAndHttpMethodAndStatus(
+                applicationId, "orders", "GET", RouteStatus.ACTIVE)).thenReturn(Optional.of(route));
+        when(upstreams.findByIdAndApplicationId(upstreamId, applicationId))
+                .thenReturn(Optional.of(new com.apiforge.upstream.Upstream(
+                        applicationId, "Orders API", "https://api.example.com/v1")));
+
+        MockHttpServletRequest incoming = new MockHttpServletRequest();
+        incoming.setMethod("GET");
+        incoming.setRequestURI("/gateway/orders/items");
+        incoming.setQueryString("page=2");
+        incoming.addHeader("X-API-Key", "af_live_test");
+        incoming.addHeader("Authorization", "Bearer must-not-leak");
+        incoming.addHeader("Accept", "application/json");
+        incoming.setContent(new byte[0]);
+
+        when(httpClient.execute(any(HttpUriRequestBase.class),
+                any(HttpClientResponseHandler.class))).thenAnswer(invocation -> {
+            HttpClientResponseHandler<ResponseEntity<byte[]>> handler = invocation.getArgument(1);
+            BasicClassicHttpResponse upstreamResponse = new BasicClassicHttpResponse(200);
+            upstreamResponse.setEntity(new StringEntity("upstream-ok", ContentType.TEXT_PLAIN));
+            return handler.handleResponse(upstreamResponse);
+        });
+
+        ResponseEntity<byte[]> response = gateway.forward("orders", incoming);
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertEquals("upstream-ok", new String(response.getBody(), java.nio.charset.StandardCharsets.UTF_8));
+
+        org.mockito.ArgumentCaptor<HttpUriRequestBase> requestCaptor =
+                org.mockito.ArgumentCaptor.forClass(HttpUriRequestBase.class);
+        verify(httpClient).execute(requestCaptor.capture(), any(HttpClientResponseHandler.class));
+        HttpUriRequestBase forwarded = requestCaptor.getValue();
+        assertEquals("https://api.example.com/v1/orders/items?page=2", forwarded.getUri().toString());
+        assertEquals("application/json", forwarded.getFirstHeader("Accept").getValue());
+        org.junit.jupiter.api.Assertions.assertNull(forwarded.getFirstHeader("X-API-Key"));
+        org.junit.jupiter.api.Assertions.assertNull(forwarded.getFirstHeader("Authorization"));
+    }
+
 }
