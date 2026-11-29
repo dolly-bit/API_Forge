@@ -121,7 +121,7 @@ The fixed-window counter is atomic through a Redis Lua script and shared by inde
 - `GET /api/v1/applications/{applicationId}/usage/events?page=0&size=20` — view paginated request events.
 - `PUT /api/v1/admin/applications/{applicationId}/subscription/plan` — administrator-only plan assignment using `{"planCode":"PRO"}`.
 
-New applications receive the seeded Free plan in the same database transaction as application creation. Existing applications receive a Free subscription through the V4 migration. The initial demo quotas are Free (10,000), Pro (100,000), and Enterprise (1,000,000) requests per UTC calendar month; these are configurable product defaults, not payment or commercial billing tiers.
+New applications receive the seeded Free plan in the same database transaction as application creation. Existing applications receive a Free subscription through the V4 migration. The initial demo quotas are Free (10,000), Pro (100,000), and Enterprise (1,000,000) requests per UTC calendar month; these are seeded demo defaults, not payment or commercial billing tiers.
 
 Monthly quota is scoped to the application, so its API keys share one counter. PostgreSQL performs a conditional atomic increment; concurrent requests cannot increment beyond the stored quota. The monthly counter and usage-event insert are committed in one transaction. Usage is reserved after API-key authentication, route resolution, Redis rate limiting, request-body validation, and target URL validation, but before contacting the upstream. An admitted request counts even if its upstream later returns an error or times out. Requests rejected before reservation do not consume monthly quota.
 
