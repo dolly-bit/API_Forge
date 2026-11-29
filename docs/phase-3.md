@@ -66,7 +66,7 @@ Not yet implemented in Phase 3:
 - An absolute end-to-end request deadline; the configured socket/response timeout is not a strict total wall-clock deadline.
 - A comprehensive property-based/fuzz test suite for URI normalization and the full IANA address registries.
 
-Latest local verification before the final review edits: `mvn --batch-mode verify` passed 26 tests with zero failures, errors, or skips. Re-run it after pulling the latest review commits; the expected test count will increase.
+Final local verification on Phase 3 head `05f9040700799f2128ace7d39baa1586ccb422ce`: `mvn --batch-mode verify` passed 28 tests with zero failures, errors, or skips. GitHub Actions also passed on that exact commit.
 
 ## Security and reliability constraints
 
