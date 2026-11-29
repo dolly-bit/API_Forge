@@ -134,4 +134,59 @@ class GatewayServiceTest {
         org.junit.jupiter.api.Assertions.assertNull(forwarded.getFirstHeader("Authorization"));
     }
 
+    @Test
+    void rejectsEncodedTraversalBeforeOpeningAnUpstreamConnection() {
+        UUID applicationId = UUID.randomUUID();
+        UUID upstreamId = UUID.randomUUID();
+        ApiRoute route = new ApiRoute(applicationId, upstreamId, "orders", "GET", "/orders");
+        when(apiKeys.authenticate("af_live_test")).thenReturn(Optional.of(
+                new ApiKeyService.AuthenticatedApiKey(UUID.randomUUID(), applicationId)));
+        when(routes.findByApplicationIdAndRouteKeyAndHttpMethodAndStatus(
+                applicationId, "orders", "GET", RouteStatus.ACTIVE)).thenReturn(Optional.of(route));
+        when(upstreams.findByIdAndApplicationId(upstreamId, applicationId))
+                .thenReturn(Optional.of(new com.apiforge.upstream.Upstream(
+                        applicationId, "Orders API", "https://api.example.com/v1")));
+
+        MockHttpServletRequest incoming = new MockHttpServletRequest();
+        incoming.setMethod("GET");
+        incoming.setRequestURI("/gateway/orders/%2e%2e/admin");
+        incoming.addHeader("X-API-Key", "af_live_test");
+        incoming.setContent(new byte[0]);
+
+        ResponseStatusException error = assertThrows(ResponseStatusException.class,
+                () -> gateway.forward("orders", incoming));
+
+        assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
+        verifyNoInteractions(httpClient);
+    }
+
+    @Test
+    void mapsSocketTimeoutToGatewayTimeout() throws Exception {
+        UUID applicationId = UUID.randomUUID();
+        UUID upstreamId = UUID.randomUUID();
+        ApiRoute route = new ApiRoute(applicationId, upstreamId, "orders", "GET", "/orders");
+        when(apiKeys.authenticate("af_live_test")).thenReturn(Optional.of(
+                new ApiKeyService.AuthenticatedApiKey(UUID.randomUUID(), applicationId)));
+        when(routes.findByApplicationIdAndRouteKeyAndHttpMethodAndStatus(
+                applicationId, "orders", "GET", RouteStatus.ACTIVE)).thenReturn(Optional.of(route));
+        when(upstreams.findByIdAndApplicationId(upstreamId, applicationId))
+                .thenReturn(Optional.of(new com.apiforge.upstream.Upstream(
+                        applicationId, "Orders API", "https://api.example.com/v1")));
+
+        MockHttpServletRequest incoming = new MockHttpServletRequest();
+        incoming.setMethod("GET");
+        incoming.setRequestURI("/gateway/orders/items");
+        incoming.addHeader("X-API-Key", "af_live_test");
+        incoming.setContent(new byte[0]);
+
+        when(httpClient.execute(any(HttpUriRequestBase.class),
+                any(HttpClientResponseHandler.class)))
+                .thenThrow(new java.net.SocketTimeoutException("simulated timeout"));
+
+        ResponseStatusException error = assertThrows(ResponseStatusException.class,
+                () -> gateway.forward("orders", incoming));
+
+        assertEquals(HttpStatus.GATEWAY_TIMEOUT, error.getStatusCode());
+    }
+
 }
