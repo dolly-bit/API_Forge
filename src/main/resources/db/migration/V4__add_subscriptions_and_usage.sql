@@ -38,8 +38,8 @@ SELECT
     a.id,
     p.id,
     'ACTIVE',
-    date_trunc('month', CURRENT_DATE)::date,
-    (date_trunc('month', CURRENT_DATE) + INTERVAL '1 month')::date
+    date_trunc('month', CURRENT_TIMESTAMP AT TIME ZONE 'UTC')::date,
+    (date_trunc('month', CURRENT_TIMESTAMP AT TIME ZONE 'UTC') + INTERVAL '1 month')::date
 FROM applications a
 CROSS JOIN plans p
 WHERE p.code = 'FREE';
