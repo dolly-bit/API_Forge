@@ -105,6 +105,12 @@ Set `GATEWAY_ALLOWED_HOSTS` to a comma-separated list of exact hostnames (for ex
 
 Clients call `/gateway/{routeKey}/...` with `X-API-Key: af_live_...`. The route is selected by application scope and HTTP method; the caller cannot provide an upstream hostname. The gateway limits request bodies to 1 MiB and upstream response bodies to 5 MiB, strips platform credentials and hop-by-hop headers, and disables upstream redirects.
 
+### Distributed rate limiting (Phase 4)
+
+Phase 4 is under implementation. The gateway checks a Redis-backed fixed window per API key and route before forwarding to an upstream. The default is 60 requests per 60-second window; configure it with `GATEWAY_RATE_LIMIT_REQUESTS` and `GATEWAY_RATE_LIMIT_WINDOW` (ISO-8601 duration, for example `PT1M`). Allowed responses include `RateLimit-Limit`, `RateLimit-Remaining`, and `RateLimit-Reset`; rejected requests return HTTP 429 with `Retry-After`. Redis failures fail closed with HTTP 503.
+
+The initial fixed-window algorithm is atomic through a Redis Lua script and shared across APIForge instances. Its known trade-off is boundary bursting: a client may consume one full window immediately before expiry and another immediately after it. This is not a token bucket.
+
 ## Security configuration
 
 Set `JWT_SECRET` to a unique cryptographically random value of at least 32 bytes in every non-local environment. Never reuse the development fallback. Keep health details disabled in externally accessible environments.
