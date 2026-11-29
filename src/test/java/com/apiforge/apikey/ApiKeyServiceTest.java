@@ -75,14 +75,41 @@ class ApiKeyServiceTest {
         String rawKey = "af_live_test-client-key";
         String expectedHash = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
                 .digest(rawKey.getBytes(StandardCharsets.UTF_8)));
-        ApiKey storedKey = new ApiKey(UUID.randomUUID(), "Production", "af_live_test", expectedHash, null);
+        UUID applicationId = UUID.randomUUID();
+        ApiKey storedKey = new ApiKey(applicationId, "Production", "af_live_test", expectedHash, null);
         when(apiKeys.findByKeyHashAndStatus(expectedHash, ApiKeyStatus.ACTIVE))
                 .thenReturn(Optional.of(storedKey));
+        when(applications.findById(applicationId))
+                .thenReturn(Optional.of(new PlatformApplication(UUID.randomUUID(), "active-app", null)));
 
         ApiKeyService service = new ApiKeyService(apiKeys, applications);
         assertTrue(service.isValid(rawKey));
+        assertEquals(applicationId, service.authenticate(rawKey).orElseThrow().applicationId());
         assertFalse(service.isValid("invalid-prefix"));
         verify(apiKeys).findByKeyHashAndStatus(expectedHash, ApiKeyStatus.ACTIVE);
         verify(apiKeys, never()).findByKeyHashAndStatus(eq(rawKey), any(ApiKeyStatus.class));
+    }
+
+    @Test
+    void validatorRejectsKeysForInactiveApplications() throws Exception {
+        String rawKey = "af_live_inactive-app-key";
+        String hash = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                .digest(rawKey.getBytes(StandardCharsets.UTF_8)));
+        UUID applicationId = UUID.randomUUID();
+        ApiKey storedKey = new ApiKey(applicationId, "Production", "af_live_test", hash, null);
+        PlatformApplication inactive = new PlatformApplication(UUID.randomUUID(), "inactive-app", null);
+        try {
+            var status = PlatformApplication.class.getDeclaredField("status");
+            status.setAccessible(true);
+            status.set(inactive, "SUSPENDED");
+        } catch (ReflectiveOperationException exception) {
+            throw new AssertionError(exception);
+        }
+        when(apiKeys.findByKeyHashAndStatus(hash, ApiKeyStatus.ACTIVE))
+                .thenReturn(Optional.of(storedKey));
+        when(applications.findById(applicationId)).thenReturn(Optional.of(inactive));
+
+        ApiKeyService service = new ApiKeyService(apiKeys, applications);
+        assertFalse(service.authenticate(rawKey).isPresent());
     }
 }
