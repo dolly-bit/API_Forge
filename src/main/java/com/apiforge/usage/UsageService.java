@@ -53,11 +53,6 @@ public class UsageService {
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.SERVICE_UNAVAILABLE, "Application plan is unavailable"));
 
-        if (!periodStart.equals(subscription.getCurrentPeriodStart())
-                || !periodEnd.equals(subscription.getCurrentPeriodEnd())) {
-            subscription.rollPeriod(periodStart, periodEnd);
-        }
-
         jdbc.update("""
                 INSERT INTO monthly_usage (
                     id, application_id, period_start, request_count, quota_limit
