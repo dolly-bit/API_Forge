@@ -38,13 +38,25 @@ Management endpoints are JWT-protected:
 Upstream destinations require HTTPS and an exact hostname in `GATEWAY_ALLOWED_HOSTS` (comma-separated). An empty allowlist denies all upstream creation. IP literals, localhost, and common local-only host suffixes are rejected. Route uniqueness is enforced per application, route key, and HTTP method; PostgreSQL also enforces that a route's upstream belongs to the same application.
 
 ### 3B — Gateway authentication and proxying
-- Stateless API-key authentication at the gateway boundary using `X-API-Key`.
-- Resolve key -> application -> active route; reject invalid, expired, revoked, suspended, or cross-application access.
-- Forward supported HTTP methods, path suffix, query parameters, headers, and bodies.
-- Apply connection/read timeouts and a bounded request-body size.
-- Filter hop-by-hop headers and never leak API keys upstream or in logs.
-- Map upstream timeout/unavailability and invalid upstream responses to stable API errors.
-- Integration tests with a local mock upstream; verify both successful forwarding and failure behavior.
+
+Initial implementation is present on `feature/phase-3-api-gateway`:
+
+- Stateless `X-API-Key` authentication returns the key and application scope; inactive applications and expired/revoked keys are rejected.
+- Resolve only an active route by application, route key, and HTTP method; then resolve an active upstream within that same application.
+- Forward the path suffix and query string to the configured upstream. The caller cannot supply or override the destination host.
+- Use Apache HttpClient 5 with pooled connections, 3-second connect timeout, 10-second socket/response timeout, disabled redirects, and disabled cookie management/retries.
+- Bound inbound request bodies to 1 MiB and upstream response bodies to 5 MiB.
+- Strip `X-API-Key`, `Authorization`, `Cookie`, hop-by-hop headers, and `X-Forwarded-*` request headers.
+- Resolve DNS through a custom Apache `DnsResolver` used by the actual socket connection; reject loopback, private, link-local, multicast, and other non-public address classes. TLS still uses the configured hostname.
+- Map upstream timeouts to 504 and other upstream failures to 502.
+- GitHub Actions currently verifies 21 tests, including gateway routing/credential-filtering unit tests and DNS rejection tests.
+
+Still outstanding before calling Phase 3B complete:
+
+- Add an end-to-end test against a local HTTPS mock upstream; current successful-forwarding coverage uses a mocked HTTP client rather than a real socket/TLS exchange.
+- Expand the IP-range policy tests and review all IANA special-purpose IPv4/IPv6 ranges.
+- Parse `Connection`-nominated hop-by-hop headers and harden encoded/dot-segment path handling.
+- Add operational metrics and structured, redacted gateway error logging.
 
 ## Security and reliability constraints
 
