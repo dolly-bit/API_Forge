@@ -108,6 +108,8 @@ class GatewayServiceTest {
         incoming.setQueryString("page=2");
         incoming.addHeader("X-API-Key", "af_live_test");
         incoming.addHeader("Authorization", "Bearer must-not-leak");
+        incoming.addHeader("Connection", "X-Client-Internal");
+        incoming.addHeader("X-Client-Internal", "must-not-forward");
         incoming.addHeader("Accept", "application/json");
         incoming.setContent(new byte[0]);
 
@@ -116,6 +118,9 @@ class GatewayServiceTest {
             HttpClientResponseHandler<ResponseEntity<byte[]>> handler = invocation.getArgument(1);
             BasicClassicHttpResponse upstreamResponse = new BasicClassicHttpResponse(200);
             upstreamResponse.setEntity(new StringEntity("upstream-ok", ContentType.TEXT_PLAIN));
+            upstreamResponse.addHeader("Connection", "X-Upstream-Internal");
+            upstreamResponse.addHeader("X-Upstream-Internal", "must-not-leak");
+            upstreamResponse.addHeader("X-Public", "visible");
             return handler.handleResponse(upstreamResponse);
         });
 
@@ -123,6 +128,8 @@ class GatewayServiceTest {
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertEquals("upstream-ok", new String(response.getBody(), java.nio.charset.StandardCharsets.UTF_8));
+        assertEquals("visible", response.getHeaders().getFirst("X-Public"));
+        org.junit.jupiter.api.Assertions.assertNull(response.getHeaders().getFirst("X-Upstream-Internal"));
 
         org.mockito.ArgumentCaptor<HttpUriRequestBase> requestCaptor =
                 org.mockito.ArgumentCaptor.forClass(HttpUriRequestBase.class);
@@ -132,6 +139,7 @@ class GatewayServiceTest {
         assertEquals("application/json", forwarded.getFirstHeader("Accept").getValue());
         org.junit.jupiter.api.Assertions.assertNull(forwarded.getFirstHeader("X-API-Key"));
         org.junit.jupiter.api.Assertions.assertNull(forwarded.getFirstHeader("Authorization"));
+        org.junit.jupiter.api.Assertions.assertNull(forwarded.getFirstHeader("X-Client-Internal"));
     }
 
     @Test
