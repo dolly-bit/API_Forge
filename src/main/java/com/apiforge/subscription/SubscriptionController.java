@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.UUID;
 
 @RestController
@@ -48,10 +49,10 @@ public class SubscriptionController {
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.SERVICE_UNAVAILABLE, "Subscription plan is unavailable"));
 
+        LocalDate periodStart = LocalDate.now(ZoneOffset.UTC).withDayOfMonth(1);
         return new SubscriptionResponse(subscription.getId(), applicationId,
                 plan.getCode(), plan.getName(), plan.getMonthlyRequestLimit(),
-                subscription.getStatus().name(), subscription.getCurrentPeriodStart(),
-                subscription.getCurrentPeriodEnd());
+                subscription.getStatus().name(), periodStart, periodStart.plusMonths(1));
     }
 
     public record SubscriptionResponse(
