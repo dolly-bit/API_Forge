@@ -20,8 +20,6 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
 import java.net.URI;
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
 import java.util.Enumeration;
 import java.util.Locale;
 import java.util.Set;
@@ -106,7 +104,7 @@ public class GatewayService {
             });
         } catch (ResponseStatusException exception) {
             throw exception;
-        } catch (org.apache.hc.core5.util.TimeoutException exception) {
+        } catch (java.net.SocketTimeoutException exception) {
             throw new ResponseStatusException(HttpStatus.GATEWAY_TIMEOUT, "Upstream request timed out");
         } catch (IOException | RuntimeException exception) {
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Upstream request failed");
