@@ -84,7 +84,6 @@ public class GatewayService {
             return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
                     .headers(rateLimitHeaders(rateLimit))
                     .body("{\"error\":\"rate_limit_exceeded\"}".getBytes(java.nio.charset.StandardCharsets.UTF_8));
-                            .getBytes(java.nio.charset.StandardCharsets.UTF_8));
         }
 
         byte[] body = readRequestBody(incoming);
