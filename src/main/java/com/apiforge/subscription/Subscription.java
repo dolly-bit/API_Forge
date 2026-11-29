@@ -57,6 +57,11 @@ public class Subscription {
         this.planId = planId;
     }
 
+    public void rollPeriod(LocalDate start, LocalDate end) {
+        this.currentPeriodStart = start;
+        this.currentPeriodEnd = end;
+    }
+
     @PrePersist
     void onCreate() {
         Instant now = Instant.now();
