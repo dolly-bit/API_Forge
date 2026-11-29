@@ -114,7 +114,7 @@ CREATE TABLE usage_events (
 );
 
 CREATE INDEX idx_usage_events_application_requested
-    ON usage_events(application_id, requested_at DESC);
+    ON usage_events(application_id, requested_at DESC, id DESC);
 
 CREATE INDEX idx_usage_events_application_period
     ON usage_events(application_id, period_start, requested_at DESC);
