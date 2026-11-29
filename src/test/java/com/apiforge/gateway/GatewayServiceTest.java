@@ -246,10 +246,8 @@ class GatewayServiceTest {
         ResponseEntity<byte[]> response = gateway.forward("orders", incoming);
 
         assertEquals(HttpStatus.TOO_MANY_REQUESTS, response.getStatusCode());
-        assertEquals("monthly_quota_exceeded",
-                new String(response.getBody(), java.nio.charset.StandardCharsets.UTF_8)
-                        .replace("{", "").replace("}", "").replace("\"error\":\"", "")
-                        .replace("\"", ""));
+        assertEquals("{\"error\":\"monthly_quota_exceeded\"}",
+                new String(response.getBody(), java.nio.charset.StandardCharsets.UTF_8));
         assertEquals("10000", response.getHeaders().getFirst("X-Quota-Limit"));
         assertEquals("0", response.getHeaders().getFirst("X-Quota-Remaining"));
         verifyNoInteractions(httpClient);
