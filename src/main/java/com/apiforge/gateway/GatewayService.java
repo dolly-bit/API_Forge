@@ -102,6 +102,12 @@ public class GatewayService {
         HttpUriRequestBase outgoing = new HttpUriRequestBase(method, target);
         copyRequestHeaders(incoming, outgoing);
 
+        if (body.length > 0 && allowsBody(method)) {
+            String contentType = incoming.getContentType();
+            outgoing.setEntity(new ByteArrayEntity(body,
+                    contentType == null ? ContentType.APPLICATION_OCTET_STREAM : ContentType.parse(contentType)));
+        }
+
         final QuotaReservation quota;
         try {
             quota = usage.reserve(authenticated.applicationId(), authenticated.keyId(),
