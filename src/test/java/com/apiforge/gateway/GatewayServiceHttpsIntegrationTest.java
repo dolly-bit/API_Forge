@@ -96,19 +96,23 @@ class GatewayServiceHttpsIntegrationTest {
                 ApiKeyService apiKeys = mock(ApiKeyService.class);
                 ApiRouteRepository routes = mock(ApiRouteRepository.class);
                 UpstreamRepository upstreams = mock(UpstreamRepository.class);
+                RedisRateLimiter rateLimiter = mock(RedisRateLimiter.class);
 
                 when(apiKeys.authenticate("af_live_test")).thenReturn(Optional.of(
                         new ApiKeyService.AuthenticatedApiKey(UUID.randomUUID(), applicationId)));
+                ApiRoute apiRoute = new ApiRoute(
+                        applicationId, upstreamId, "orders", "POST", "/orders");
                 when(routes.findByApplicationIdAndRouteKeyAndHttpMethodAndStatus(
                         applicationId, "orders", "POST", RouteStatus.ACTIVE))
-                        .thenReturn(Optional.of(new ApiRoute(
-                                applicationId, upstreamId, "orders", "POST", "/orders")));
+                        .thenReturn(Optional.of(apiRoute));
+                when(rateLimiter.check(any(UUID.class), any(UUID.class)))
+                        .thenReturn(new RateLimitDecision(true, 60, 59, 60));
                 when(upstreams.findByIdAndApplicationId(upstreamId, applicationId))
                         .thenReturn(Optional.of(new Upstream(applicationId, "Orders API",
                                 "https://api.example.com:" + upstreamServer.getPort() + "/v1")));
 
                 GatewayService gateway = new GatewayService(
-                        apiKeys, routes, upstreams, realHttpClient);
+                        apiKeys, routes, upstreams, realHttpClient, rateLimiter);
 
                 MockHttpServletRequest incoming = new MockHttpServletRequest();
                 incoming.setMethod("POST");

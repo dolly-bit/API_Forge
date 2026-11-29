@@ -14,6 +14,7 @@ import org.apache.hc.core5.http.ContentType;
 import org.apache.hc.core5.http.io.entity.ByteArrayEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.dao.DataAccessException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -43,13 +44,16 @@ public class GatewayService {
     private final ApiRouteRepository routes;
     private final UpstreamRepository upstreams;
     private final CloseableHttpClient httpClient;
+    private final RedisRateLimiter rateLimiter;
 
     public GatewayService(ApiKeyService apiKeys, ApiRouteRepository routes,
-                          UpstreamRepository upstreams, CloseableHttpClient httpClient) {
+                          UpstreamRepository upstreams, CloseableHttpClient httpClient,
+                          RedisRateLimiter rateLimiter) {
         this.apiKeys = apiKeys;
         this.routes = routes;
         this.upstreams = upstreams;
         this.httpClient = httpClient;
+        this.rateLimiter = rateLimiter;
     }
 
     public ResponseEntity<byte[]> forward(String routeKey, HttpServletRequest incoming) {
@@ -66,6 +70,21 @@ public class GatewayService {
                         route.getUpstreamId(), authenticated.applicationId())
                 .filter(value -> value.getStatus() == UpstreamStatus.ACTIVE)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Active upstream not found"));
+
+        final RateLimitDecision rateLimit;
+        try {
+            rateLimit = rateLimiter.check(authenticated.keyId(), route.getId());
+        } catch (DataAccessException | IllegalStateException exception) {
+            // Fail closed: a Redis outage must not silently disable gateway protection.
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "Rate limiting is temporarily unavailable");
+        }
+
+        if (!rateLimit.allowed()) {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                    .headers(rateLimitHeaders(rateLimit))
+                    .body("{\"error\":\"rate_limit_exceeded\"}".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        }
 
         byte[] body = readRequestBody(incoming);
         URI target = buildTarget(upstream.getBaseUrl(), route.getUpstreamPathPrefix(), routeKey, incoming);
@@ -105,6 +124,7 @@ public class GatewayService {
                         headers.add(name, header.getValue());
                     }
                 }
+                headers.putAll(rateLimitHeaders(rateLimit));
                 return ResponseEntity.status(response.getCode()).headers(headers).body(responseBody);
             });
         } catch (ResponseStatusException exception) {
@@ -115,6 +135,18 @@ public class GatewayService {
         } catch (IOException | RuntimeException exception) {
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Upstream request failed");
         }
+    }
+
+    private HttpHeaders rateLimitHeaders(RateLimitDecision decision) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.set("RateLimit-Limit", Long.toString(decision.limit()));
+        headers.set("RateLimit-Remaining", Long.toString(decision.remaining()));
+        headers.set("RateLimit-Reset", Long.toString(decision.resetAfterSeconds()));
+        if (!decision.allowed()) {
+            headers.set("Retry-After", Long.toString(decision.resetAfterSeconds()));
+            headers.setContentType(org.springframework.http.MediaType.APPLICATION_JSON);
+        }
+        return headers;
     }
 
     private byte[] readRequestBody(HttpServletRequest request) {

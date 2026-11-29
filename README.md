@@ -1,12 +1,12 @@
 # APIForge
 
-APIForge is a developer-facing API access platform. It is being built in milestones, evolving from a reliable Spring Boot foundation into API-key management, upstream routing, distributed rate limiting, usage metering, and analytics.
+APIForge is a developer-facing API access platform built with Java and Spring Boot. It provides account authentication, application-scoped API keys, controlled upstream routing, and distributed rate limiting, with subscription metering and analytics planned next.
 
 ## Current milestone
 
-**Phase 3 — API gateway and upstream routing (in progress)**
+**Phase 4 — distributed Redis rate limiting: implementation complete; final branch verification pending.**
 
-Phase 2 is merged into `main`: the platform supports account registration and login, stateless JWT access tokens, role-based authorization, application ownership, and application-scoped API key creation, listing, validation, and revocation. Phase 3 adds a bounded reverse-proxy gateway with API-key authentication and owner-managed upstream routes.
+The platform supports account registration and login, stateless JWT access tokens, role-based authorization, application ownership, API-key creation/listing/revocation, owner-managed upstreams and routes, and an API-key-authenticated reverse-proxy gateway. The gateway now enforces an atomic Redis-backed fixed-window limit per API key and route.
 
 ## Stack
 
@@ -15,8 +15,9 @@ Phase 2 is merged into `main`: the platform supports account registration and lo
 - Spring Security and OAuth2 Resource Server JWT support
 - PostgreSQL and Flyway
 - Redis
+- Apache HttpClient 5
 - Docker Compose
-- JUnit 5 and Testcontainers
+- JUnit 5, Mockito, MockWebServer, and Testcontainers
 
 ## Local development
 
@@ -93,18 +94,24 @@ Registration and login return a short-lived JWT. Passwords are hashed with BCryp
 
 An API key is returned in plaintext only when created. APIForge stores only its SHA-256 hash and a short display prefix. The key cannot be retrieved later. Expired and revoked keys fail validation. API keys are scoped to an application owned by the authenticated user.
 
-### Upstreams, routes, and gateway (Phase 3)
+### Upstreams, routes, and gateway
 
 - `POST/GET /api/v1/applications/{applicationId}/upstreams` — create and list upstream services.
 - `PATCH /api/v1/applications/{applicationId}/upstreams/{upstreamId}/status` — enable or disable an upstream.
 - `POST/GET /api/v1/applications/{applicationId}/upstreams/{upstreamId}/routes` — create and list method-aware routes.
 - `PATCH /api/v1/applications/{applicationId}/upstreams/{upstreamId}/routes/{routeId}/status` — enable or disable a route.
 
-Set `GATEWAY_ALLOWED_HOSTS` to a comma-separated list of exact hostnames (for example, `api.example.com,files.example.com`). Upstream URLs must use HTTPS, and an empty allowlist rejects every destination. The gateway also validates DNS results through the resolver used for the actual outbound socket connection and rejects known non-public address ranges. This is defense in depth, not a complete SSRF guarantee; production deployments still need outbound network restrictions.
-
-### Calling a configured route
+Set `GATEWAY_ALLOWED_HOSTS` to a comma-separated list of exact hostnames (for example, `api.example.com,files.example.com`). Upstream URLs must use HTTPS, and an empty allowlist rejects every destination. The gateway validates DNS results through the resolver used for the actual outbound socket connection and rejects known non-public address ranges. This is defense in depth, not a complete SSRF guarantee; production deployments still need outbound network restrictions.
 
 Clients call `/gateway/{routeKey}/...` with `X-API-Key: af_live_...`. The route is selected by application scope and HTTP method; the caller cannot provide an upstream hostname. The gateway limits request bodies to 1 MiB and upstream response bodies to 5 MiB, strips platform credentials and hop-by-hop headers, and disables upstream redirects.
+
+### Distributed rate limiting (Phase 4)
+
+The gateway checks an atomic Redis-backed fixed window for each API key + route before reading the request body or contacting the upstream. The default is 60 requests per 60-second window; configure it with `GATEWAY_RATE_LIMIT_REQUESTS` and `GATEWAY_RATE_LIMIT_WINDOW` (ISO-8601 duration, for example `PT1M`).
+
+Allowed responses include `RateLimit-Limit`, `RateLimit-Remaining`, and `RateLimit-Reset`. Rejected requests return HTTP 429 with `Retry-After` and the rate-limit headers. Redis failures fail closed with HTTP 503. Redis keys use API-key and route UUIDs, not raw API key values.
+
+The fixed-window counter is atomic through a Redis Lua script and shared by independent APIForge limiter instances using the same Redis. Its known trade-off is boundary bursting: a client may consume one full window immediately before expiry and another immediately after it. This is not a token bucket.
 
 ## Security configuration
 
@@ -123,10 +130,10 @@ New users receive the `USER` role. Administrative role assignment is an operatio
 
 ## Roadmap
 
-1. Foundation and architecture
-2. Authentication, authorization, and API keys
-3. Safe upstream routing and gateway behavior
-4. Atomic distributed rate limiting with Redis
+1. Foundation and architecture — complete
+2. Authentication, authorization, and API keys — complete
+3. Safe upstream routing and gateway behavior — merged
+4. Atomic distributed rate limiting with Redis — implementation complete; final verification pending
 5. Plans, quotas, and usage events
 6. Usage analytics and operational visibility
 7. Security, reliability, and performance hardening
