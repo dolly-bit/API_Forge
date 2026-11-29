@@ -32,6 +32,9 @@ apiforge:
   gateway:
     # Comma-separated exact hostnames. Empty means no upstream destinations are permitted.
     allowed-hosts: ${GATEWAY_ALLOWED_HOSTS:}
+    rate-limit:
+      requests: ${GATEWAY_RATE_LIMIT_REQUESTS:60}
+      window: ${GATEWAY_RATE_LIMIT_WINDOW:PT1M}
 security:
   jwt:
     # Development-only fallback. Always set JWT_SECRET to a unique random value outside local development.
