@@ -37,26 +37,36 @@ Management endpoints are JWT-protected:
 
 Upstream destinations require HTTPS and an exact hostname in `GATEWAY_ALLOWED_HOSTS` (comma-separated). An empty allowlist denies all upstream creation. IP literals, localhost, and common local-only host suffixes are rejected. Route uniqueness is enforced per application, route key, and HTTP method; PostgreSQL also enforces that a route's upstream belongs to the same application.
 
-### 3B — Gateway authentication and proxying
+### 3B/3C — Gateway authentication, proxying, and security hardening
 
-Initial implementation is present on `feature/phase-3-api-gateway`:
+Implemented on `feature/phase-3-api-gateway`:
 
-- Stateless `X-API-Key` authentication returns the key and application scope; inactive applications and expired/revoked keys are rejected.
-- Resolve only an active route by application, route key, and HTTP method; then resolve an active upstream within that same application.
-- Forward the path suffix and query string to the configured upstream. The caller cannot supply or override the destination host.
-- Use Apache HttpClient 5 with pooled connections, 3-second connect timeout, 10-second socket/response timeout, disabled redirects, and disabled cookie management/retries.
-- Bound inbound request bodies to 1 MiB and upstream response bodies to 5 MiB.
-- Strip `X-API-Key`, `Authorization`, `Cookie`, hop-by-hop headers, and `X-Forwarded-*` request headers.
-- Resolve DNS through a custom Apache `DnsResolver` used by the actual socket connection; reject known loopback, private, link-local, multicast, CGNAT, documentation, and transition ranges. TLS still uses the configured hostname. This application-level deny-list is defense in depth, not a substitute for deployment-level outbound network controls.
-- Map upstream timeouts to 504 and other upstream failures to 502.
-- GitHub Actions currently verifies 22 tests, including gateway routing/credential-filtering unit tests and DNS rejection tests.
+- API-key authentication returns the key and application scope; inactive applications and expired/revoked keys are rejected.
+- Route resolution is application-scoped and method-aware; only active routes and active upstreams are eligible.
+- The caller cannot choose or override the upstream host. The gateway forwards the configured path prefix, validated path suffix, and query string.
+- Apache HttpClient 5 uses a bounded connection pool (100 total / 20 per route), 3-second connect timeout, 10-second socket/response timeout, and a 2-second connection-pool acquisition timeout. Redirects, cookies, and automatic retries are disabled.
+- Request bodies are limited to 1 MiB and upstream response bodies to 5 MiB.
+- Sensitive credentials, hop-by-hop headers, connection-nominated headers, and `X-Forwarded-*` request headers are filtered. Response `Set-Cookie` and hop-by-hop headers are filtered.
+- The gateway rejects encoded traversal/separator patterns before opening an upstream connection.
+- Apache uses the custom DNS resolver for the actual socket connection, preventing a separate validate-then-resolve-again step. Resolutions containing any rejected address are denied. TLS verification continues to use the configured hostname.
+- Known private, loopback, link-local, shared, multicast, documentation, benchmarking, transition, and selected reserved address ranges are rejected. This is a conservative application-level deny-list, **not a complete dynamic implementation of every IANA registry entry**.
+- Socket and other transport interruption timeouts map to 504; other upstream failures map to 502. Internal exception details are not returned to clients.
+- A real local HTTPS mock-upstream integration test verifies TLS, request forwarding, and response filtering.
 
-Still outstanding before calling Phase 3B complete:
+### Security review notes and remaining limitations
 
-- Add an end-to-end test against a local HTTPS mock upstream; current successful-forwarding coverage uses a mocked HTTP client rather than a real socket/TLS exchange.
-- Expand the IP-range policy tests and review all IANA special-purpose IPv4/IPv6 ranges.
-- Parse `Connection`-nominated hop-by-hop headers and harden encoded/dot-segment path handling.
-- Add operational metrics and structured, redacted gateway error logging.
+The address policy is checked against the [IANA IPv4 Special-Purpose Address Registry](https://www.iana.org/assignments/iana-ipv4-special-registry) and [IANA IPv6 Special-Purpose Address Registry](https://www.iana.org/assignments/iana-ipv6-special-registry). These registries can change; the resolver is intentionally a maintained deny-list rather than an automatically synchronized registry parser. Re-review it when the IANA registries change.
+
+Application-level DNS checks do not replace network-layer egress restrictions. A deployed gateway should run with outbound firewall/network policies that deny private, link-local, metadata-service, and control-plane networks. Do not describe this implementation as a complete SSRF guarantee.
+
+Not yet implemented in Phase 3:
+
+- Distributed rate limiting and per-customer quotas (Phase 4).
+- Gateway-specific operational metrics, structured redacted logs, and tracing.
+- An absolute end-to-end request deadline; the configured socket/response timeout is not a strict total wall-clock deadline.
+- A comprehensive property-based/fuzz test suite for URI normalization and the full IANA address registries.
+
+Latest local verification before the final review edits: `mvn --batch-mode verify` passed 26 tests with zero failures, errors, or skips. Re-run it after pulling the latest review commits; the expected test count will increase.
 
 ## Security and reliability constraints
 
