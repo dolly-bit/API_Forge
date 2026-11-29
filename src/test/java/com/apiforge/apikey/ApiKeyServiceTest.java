@@ -24,6 +24,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -86,7 +87,7 @@ class ApiKeyServiceTest {
         assertTrue(service.isValid(rawKey));
         assertEquals(applicationId, service.authenticate(rawKey).orElseThrow().applicationId());
         assertFalse(service.isValid("invalid-prefix"));
-        verify(apiKeys).findByKeyHashAndStatus(expectedHash, ApiKeyStatus.ACTIVE);
+        verify(apiKeys, times(2)).findByKeyHashAndStatus(expectedHash, ApiKeyStatus.ACTIVE);
         verify(apiKeys, never()).findByKeyHashAndStatus(eq(rawKey), any(ApiKeyStatus.class));
     }
 
@@ -97,14 +98,8 @@ class ApiKeyServiceTest {
                 .digest(rawKey.getBytes(StandardCharsets.UTF_8)));
         UUID applicationId = UUID.randomUUID();
         ApiKey storedKey = new ApiKey(applicationId, "Production", "af_live_test", hash, null);
-        PlatformApplication inactive = new PlatformApplication(UUID.randomUUID(), "inactive-app", null);
-        try {
-            var status = PlatformApplication.class.getDeclaredField("status");
-            status.setAccessible(true);
-            status.set(inactive, "SUSPENDED");
-        } catch (ReflectiveOperationException exception) {
-            throw new AssertionError(exception);
-        }
+        PlatformApplication inactive = org.mockito.Mockito.mock(PlatformApplication.class);
+        when(inactive.getStatus()).thenReturn("SUSPENDED");
         when(apiKeys.findByKeyHashAndStatus(hash, ApiKeyStatus.ACTIVE))
                 .thenReturn(Optional.of(storedKey));
         when(applications.findById(applicationId)).thenReturn(Optional.of(inactive));
