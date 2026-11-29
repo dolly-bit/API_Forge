@@ -21,6 +21,8 @@ import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -82,6 +84,15 @@ class UsageServiceIntegrationTest {
         ApiRoute route = routes.save(new ApiRoute(
                 applicationId, upstream.getId(), "orders", "GET", "/orders"));
 
+        jdbc.update("""
+                UPDATE subscriptions
+                SET current_period_start =
+                        (date_trunc('month', CURRENT_TIMESTAMP AT TIME ZONE 'UTC') - INTERVAL '1 month')::date,
+                    current_period_end =
+                        date_trunc('month', CURRENT_TIMESTAMP AT TIME ZONE 'UTC')::date
+                WHERE application_id = ?
+                """, applicationId);
+
         int workers = 40;
         CountDownLatch ready = new CountDownLatch(workers);
         CountDownLatch start = new CountDownLatch(1);
@@ -122,6 +133,16 @@ class UsageServiceIntegrationTest {
             assertNotNull(consumed);
             assertEquals(10L, consumed);
             assertEquals(10L, eventCount);
+
+            LocalDate expectedPeriodStart = LocalDate.now(ZoneOffset.UTC).withDayOfMonth(1);
+            LocalDate actualPeriodStart = jdbc.queryForObject("""
+                    SELECT current_period_start FROM subscriptions WHERE application_id = ?
+                    """, LocalDate.class, applicationId);
+            LocalDate actualPeriodEnd = jdbc.queryForObject("""
+                    SELECT current_period_end FROM subscriptions WHERE application_id = ?
+                    """, LocalDate.class, applicationId);
+            assertEquals(expectedPeriodStart, actualPeriodStart);
+            assertEquals(expectedPeriodStart.plusMonths(1), actualPeriodEnd);
         } finally {
             executor.shutdownNow();
         }
