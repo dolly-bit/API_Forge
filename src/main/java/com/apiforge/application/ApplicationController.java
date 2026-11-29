@@ -21,9 +21,9 @@ import java.util.UUID;
 @RequestMapping("/api/v1/applications")
 public class ApplicationController {
 
-    private final PlatformApplicationRepository applications;
+    private final ApplicationService applications;
 
-    public ApplicationController(PlatformApplicationRepository applications) {
+    public ApplicationController(ApplicationService applications) {
         this.applications = applications;
     }
 
@@ -32,16 +32,15 @@ public class ApplicationController {
     public ApplicationResponse create(@Valid @RequestBody CreateApplicationRequest request,
                                       @AuthenticationPrincipal Jwt jwt) {
         UUID ownerId = UUID.fromString(jwt.getSubject());
-        PlatformApplication application = applications.save(new PlatformApplication(
-                ownerId, request.name().trim(), request.description()));
+        PlatformApplication application = applications.create(
+                ownerId, request.name(), request.description());
         return ApplicationResponse.from(application);
     }
 
     @GetMapping
     public List<ApplicationResponse> list(@AuthenticationPrincipal Jwt jwt) {
         UUID ownerId = UUID.fromString(jwt.getSubject());
-        return applications.findAllByOwnerUserIdOrderByCreatedAtDesc(ownerId)
-                .stream().map(ApplicationResponse::from).toList();
+        return applications.list(ownerId).stream().map(ApplicationResponse::from).toList();
     }
 
     public record CreateApplicationRequest(
