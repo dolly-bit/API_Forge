@@ -26,7 +26,11 @@ CREATE TABLE subscriptions (
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT chk_subscriptions_period
-        CHECK (current_period_end > current_period_start)
+        CHECK (current_period_end > current_period_start),
+    CONSTRAINT chk_subscriptions_period_start
+        CHECK (EXTRACT(DAY FROM current_period_start) = 1),
+    CONSTRAINT chk_subscriptions_calendar_month
+        CHECK (current_period_end = (current_period_start + INTERVAL '1 month')::date)
 );
 
 -- Existing applications receive the Free plan when this migration is applied.
@@ -95,6 +99,9 @@ CREATE TABLE usage_events (
     CONSTRAINT fk_usage_events_route_application
         FOREIGN KEY (route_id, application_id)
         REFERENCES api_routes(id, application_id),
+    CONSTRAINT fk_usage_events_application_period
+        FOREIGN KEY (application_id, period_start)
+        REFERENCES monthly_usage(application_id, period_start),
     CONSTRAINT chk_usage_events_response_status
         CHECK (response_status IS NULL OR response_status BETWEEN 100 AND 599),
     CONSTRAINT chk_usage_events_duration
