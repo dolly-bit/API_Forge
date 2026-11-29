@@ -1,12 +1,12 @@
 # APIForge
 
-APIForge is a developer-facing API access platform built with Java and Spring Boot. It provides account authentication, application-scoped API keys, controlled upstream routing, and distributed rate limiting, with subscription metering and analytics planned next.
+APIForge is a developer-facing API access platform built with Java and Spring Boot. It provides account authentication, application-scoped API keys, controlled upstream routing, and distributed rate limiting, with application subscriptions, monthly quota enforcement, and durable usage events.
 
 ## Current milestone
 
-**Phase 4 — distributed Redis rate limiting: implementation complete; final branch verification pending.**
+**Phase 5 — subscriptions and monthly usage metering: implementation in progress on `feature/phase-5-subscriptions-usage`.**
 
-The platform supports account registration and login, stateless JWT access tokens, role-based authorization, application ownership, API-key creation/listing/revocation, owner-managed upstreams and routes, and an API-key-authenticated reverse-proxy gateway. The gateway now enforces an atomic Redis-backed fixed-window limit per API key and route.
+The platform supports account registration and login, stateless JWT access tokens, role-based authorization, application ownership, API-key creation/listing/revocation, owner-managed upstreams and routes, and an API-key-authenticated reverse-proxy gateway. The gateway enforces an atomic Redis-backed fixed-window limit per API key and route, plus a PostgreSQL-backed monthly request quota shared by all API keys in an application.
 
 ## Stack
 
@@ -113,6 +113,22 @@ Allowed responses include `RateLimit-Limit`, `RateLimit-Remaining`, and `RateLim
 
 The fixed-window counter is atomic through a Redis Lua script and shared by independent APIForge limiter instances using the same Redis. Its known trade-off is boundary bursting: a client may consume one full window immediately before expiry and another immediately after it. This is not a token bucket.
 
+### Subscriptions and monthly usage (Phase 5)
+
+- `GET /api/v1/plans` — list active plans and their monthly request limits.
+- `GET /api/v1/applications/{applicationId}/subscription` — view the application's active subscription.
+- `GET /api/v1/applications/{applicationId}/usage` — view current UTC-month consumption, remaining quota, and reset date.
+- `GET /api/v1/applications/{applicationId}/usage/events?page=0&size=20` — view paginated request events.
+- `PUT /api/v1/admin/applications/{applicationId}/subscription/plan` — administrator-only plan assignment using `{"planCode":"PRO"}`.
+
+New applications receive the seeded Free plan in the same database transaction as application creation. Existing applications receive a Free subscription through the V4 migration. The initial demo quotas are Free (10,000), Pro (100,000), and Enterprise (1,000,000) requests per UTC calendar month; these are configurable product defaults, not payment or commercial billing tiers.
+
+Monthly quota is scoped to the application, so its API keys share one counter. PostgreSQL performs a conditional atomic increment; concurrent requests cannot increment beyond the stored quota. The monthly counter and usage-event insert are committed in one transaction. Usage is reserved after API-key authentication, route resolution, Redis rate limiting, request-body validation, and target URL validation, but before contacting the upstream. An admitted request counts even if its upstream later returns an error or times out. Requests rejected before reservation do not consume monthly quota.
+
+Allowed gateway responses include `X-Quota-Limit`, `X-Quota-Remaining`, `X-Quota-Reset` (seconds until reset), and `X-Quota-Reset-Date`. Monthly-quota rejections return HTTP 429 with `{"error":"monthly_quota_exceeded"}` and `Retry-After`. This is separate from the Redis short-window `RateLimit-*` headers and `rate_limit_exceeded` response. PostgreSQL accounting failures fail closed with HTTP 503.
+
+A usage event starts as `PENDING` and is finalized with the upstream status and duration. If the process stops before finalization, the reservation remains counted and the event remains pending for later reconciliation. No payment processor, automated billing, refunds, or self-service plan upgrades are implemented.
+
 ## Security configuration
 
 Set `JWT_SECRET` to a unique cryptographically random value of at least 32 bytes in every non-local environment. Never reuse the development fallback. Keep health details disabled in externally accessible environments.
@@ -133,8 +149,8 @@ New users receive the `USER` role. Administrative role assignment is an operatio
 1. Foundation and architecture — complete
 2. Authentication, authorization, and API keys — complete
 3. Safe upstream routing and gateway behavior — merged
-4. Atomic distributed rate limiting with Redis — implementation complete; final verification pending
-5. Plans, quotas, and usage events
+4. Atomic distributed rate limiting with Redis — complete and merged
+5. Plans, monthly quotas, and durable usage events — implementation in progress
 6. Usage analytics and operational visibility
 7. Security, reliability, and performance hardening
 8. Deployment, CI/CD, and portfolio documentation
