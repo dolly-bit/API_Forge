@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -108,9 +109,13 @@ public class ApiRouteService {
     private String normalizePathPrefix(String value) {
         if (value == null || value.isBlank() || "/".equals(value.trim())) return "";
         String prefix = value.trim();
+        String lowerPrefix = prefix.toLowerCase(Locale.ROOT);
+        boolean encodedSeparatorOrTraversal = lowerPrefix.matches(".*%(2e|2f|5c|25).*");
+        boolean dotSegment = Arrays.stream(prefix.split("/", -1))
+                .anyMatch(segment -> segment.equals(".") || segment.equals(".."));
         if (!prefix.startsWith("/") || prefix.contains("?") || prefix.contains("#")
-                || prefix.contains("\\") || prefix.contains("/../")
-                || prefix.endsWith("/..") || prefix.contains("/./")) {
+                || prefix.contains("\\\\") || prefix.contains("//")
+                || encodedSeparatorOrTraversal || dotSegment) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Upstream path prefix is invalid");
         }
         return prefix.endsWith("/") ? prefix.substring(0, prefix.length() - 1) : prefix;
