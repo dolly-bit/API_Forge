@@ -31,7 +31,7 @@ public class GatewayService {
     private static final int MAX_RESPONSE_BYTES = 5_242_880;
     private static final Set<String> BLOCKED_REQUEST_HEADERS = Set.of(
             "host", "connection", "keep-alive", "proxy-authenticate", "proxy-authorization",
-            "te", "trailer", "transfer-encoding", "upgrade", "content-length",
+            "te", "trailer", "transfer-encoding", "upgrade", "content-length", "proxy-connection",
             "authorization", "cookie", "x-api-key", "forwarded");
     private static final Set<String> BLOCKED_RESPONSE_HEADERS = Set.of(
             "connection", "keep-alive", "proxy-authenticate", "proxy-authorization",
@@ -92,12 +92,16 @@ public class GatewayService {
                 }
 
                 HttpHeaders headers = new HttpHeaders();
-                if (response.getHeaders() != null) {
-                    for (var header : response.getHeaders()) {
-                        String name = header.getName();
-                        if (!BLOCKED_RESPONSE_HEADERS.contains(name.toLowerCase(Locale.ROOT))) {
-                            headers.add(name, header.getValue());
-                        }
+                Set<String> responseBlocked = new java.util.HashSet<>(BLOCKED_RESPONSE_HEADERS);
+                for (var connectionHeader : response.getHeaders("Connection")) {
+                    for (String token : connectionHeader.getValue().split(",")) {
+                        if (!token.isBlank()) responseBlocked.add(token.trim().toLowerCase(Locale.ROOT));
+                    }
+                }
+                for (var header : response.getHeaders()) {
+                    String name = header.getName();
+                    if (!responseBlocked.contains(name.toLowerCase(Locale.ROOT))) {
+                        headers.add(name, header.getValue());
                     }
                 }
                 return ResponseEntity.status(response.getCode()).headers(headers).body(responseBody);
@@ -134,10 +138,12 @@ public class GatewayService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid gateway path");
         }
         String suffix = uri.substring(gatewayPrefix.length());
-        if (suffix.contains("\\") || suffix.toLowerCase(Locale.ROOT).contains("%2e")
-                || suffix.toLowerCase(Locale.ROOT).contains("%2f")
-                || suffix.toLowerCase(Locale.ROOT).contains("%5c")
-                || suffix.contains("//")) {
+        String lowerSuffix = suffix.toLowerCase(Locale.ROOT);
+        boolean dotSegment = java.util.Arrays.stream(suffix.split("/", -1))
+                .anyMatch(segment -> segment.equals(".") || segment.equals(".."));
+        if (suffix.contains("\\") || lowerSuffix.contains("%2e")
+                || lowerSuffix.contains("%2f") || lowerSuffix.contains("%5c")
+                || lowerSuffix.contains("%25") || suffix.contains("//") || dotSegment) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unsafe path encoding");
         }
         String target = baseUrl + prefix + suffix;
@@ -157,11 +163,18 @@ public class GatewayService {
     }
 
     private void copyRequestHeaders(HttpServletRequest incoming, HttpUriRequestBase outgoing) {
+        Set<String> blocked = new java.util.HashSet<>(BLOCKED_REQUEST_HEADERS);
+        Enumeration<String> connectionHeaders = incoming.getHeaders("Connection");
+        while (connectionHeaders != null && connectionHeaders.hasMoreElements()) {
+            for (String token : connectionHeaders.nextElement().split(",")) {
+                if (!token.isBlank()) blocked.add(token.trim().toLowerCase(Locale.ROOT));
+            }
+        }
         Enumeration<String> names = incoming.getHeaderNames();
         while (names != null && names.hasMoreElements()) {
             String name = names.nextElement();
             String lower = name.toLowerCase(Locale.ROOT);
-            if (BLOCKED_REQUEST_HEADERS.contains(lower) || lower.startsWith("x-forwarded-")) continue;
+            if (blocked.contains(lower) || lower.startsWith("x-forwarded-")) continue;
             Enumeration<String> values = incoming.getHeaders(name);
             while (values.hasMoreElements()) outgoing.addHeader(name, values.nextElement());
         }
