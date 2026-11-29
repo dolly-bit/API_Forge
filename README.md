@@ -1,12 +1,12 @@
 # APIForge
 
-APIForge is a developer-facing API access platform built with Java and Spring Boot. It provides account authentication, application-scoped API keys, controlled upstream routing, and is being extended with distributed rate limiting, usage metering, and analytics.
+APIForge is a developer-facing API access platform built with Java and Spring Boot. It provides account authentication, application-scoped API keys, controlled upstream routing, and distributed rate limiting, with subscription metering and analytics planned next.
 
 ## Current milestone
 
-**Phase 3 — API gateway and upstream routing: merged into `main`.**
+**Phase 4 — distributed Redis rate limiting: implementation complete; final branch verification pending.**
 
-The platform currently supports account registration and login, stateless JWT access tokens, role-based authorization, application ownership, API-key creation/listing/revocation, owner-managed upstreams and routes, and an API-key-authenticated reverse-proxy gateway. Phase 4 is implementing atomic distributed rate limiting with Redis.
+The platform supports account registration and login, stateless JWT access tokens, role-based authorization, application ownership, API-key creation/listing/revocation, owner-managed upstreams and routes, and an API-key-authenticated reverse-proxy gateway. The gateway now enforces an atomic Redis-backed fixed-window limit per API key and route.
 
 ## Stack
 
@@ -107,9 +107,11 @@ Clients call `/gateway/{routeKey}/...` with `X-API-Key: af_live_...`. The route 
 
 ### Distributed rate limiting (Phase 4)
 
-Phase 4 is under implementation. The gateway checks a Redis-backed fixed window per API key and route before forwarding to an upstream. The default is 60 requests per 60-second window; configure it with `GATEWAY_RATE_LIMIT_REQUESTS` and `GATEWAY_RATE_LIMIT_WINDOW` (ISO-8601 duration, for example `PT1M`). Allowed responses include `RateLimit-Limit`, `RateLimit-Remaining`, and `RateLimit-Reset`; rejected requests return HTTP 429 with `Retry-After`. Redis failures fail closed with HTTP 503.
+The gateway checks an atomic Redis-backed fixed window for each API key + route before reading the request body or contacting the upstream. The default is 60 requests per 60-second window; configure it with `GATEWAY_RATE_LIMIT_REQUESTS` and `GATEWAY_RATE_LIMIT_WINDOW` (ISO-8601 duration, for example `PT1M`).
 
-The initial fixed-window algorithm is atomic through a Redis Lua script and shared across APIForge instances. Its known trade-off is boundary bursting: a client may consume one full window immediately before expiry and another immediately after it. This is not a token bucket.
+Allowed responses include `RateLimit-Limit`, `RateLimit-Remaining`, and `RateLimit-Reset`. Rejected requests return HTTP 429 with `Retry-After` and the rate-limit headers. Redis failures fail closed with HTTP 503. Redis keys use API-key and route UUIDs, not raw API key values.
+
+The fixed-window counter is atomic through a Redis Lua script and shared by independent APIForge limiter instances using the same Redis. Its known trade-off is boundary bursting: a client may consume one full window immediately before expiry and another immediately after it. This is not a token bucket.
 
 ## Security configuration
 
@@ -131,7 +133,7 @@ New users receive the `USER` role. Administrative role assignment is an operatio
 1. Foundation and architecture — complete
 2. Authentication, authorization, and API keys — complete
 3. Safe upstream routing and gateway behavior — merged
-4. Atomic distributed rate limiting with Redis — in progress
+4. Atomic distributed rate limiting with Redis — implementation complete; final verification pending
 5. Plans, quotas, and usage events
 6. Usage analytics and operational visibility
 7. Security, reliability, and performance hardening
