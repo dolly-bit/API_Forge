@@ -4,7 +4,7 @@
 
 Harden the existing APIForge implementation without adding unrelated product features. Work is performed on `development`; each change must include focused regression tests and pass `mvn --batch-mode verify`.
 
-This document records a source-level audit of the current implementation. It is a prioritized work plan, not a claim that the listed gaps have already been fixed or that the service is production-ready.
+This document records a source-level audit and the implementation status of the hardening work. Completed items below have focused regression coverage, but this is not a claim that the service is production-ready.
 
 ## Existing controls confirmed in source
 
@@ -22,19 +22,25 @@ These are meaningful controls, but they do not by themselves establish productio
 
 ### P1 — Production JWT secret can silently use a committed fallback
 
-**Evidence:** `src/main/resources/application.yml` supplies a fixed default value for `security.jwt.secret`. `SecurityConfig` checks only that the resolved value is at least 32 bytes. There is no separate production configuration file in the current resources directory.
+<badge>Resolved on development</badge>
 
-**Risk:** A deployment that forgets to inject `JWT_SECRET` can start with a publicly known, source-controlled signing secret. The length check does not detect this configuration mistake.
+**Evidence:** `src/main/resources/application.yml` now uses `secret: ${JWT_SECRET:}` with no committed fallback. `SecurityConfig.jwtSecretKey` rejects values shorter than 32 UTF-8 bytes. `SecurityConfigTest` covers both blank and short values.
 
-**Required change:** Fail application startup outside an explicitly local profile when the secret is absent, too short, or equal to the development fallback. Add context-startup tests for local and non-local profiles. Do not commit any real secret.
+**Risk addressed:** The application can no longer silently start with the repository's former known signing secret. A valid secret must be supplied through the runtime environment in every profile.
+
+**Implementation:** Commit `e3352e29` removed the fallback; commit `8e89d3b2` added the blank-secret regression test. Never commit the generated runtime secret.
 
 ### P1 — Authentication endpoints have no explicit abuse throttling
 
-**Evidence:** `AuthService.login` delegates credential checks to Spring Security, while `/api/v1/auth/**` is public. The Redis gateway limiter applies to API-key gateway traffic and does not protect registration or login.
+<badge>Implemented on development; limitations remain</badge>
 
-**Risk:** Credential stuffing and high-volume password guessing can consume BCrypt CPU and database capacity.
+**Evidence:** `AuthRateLimiter` uses one atomic Redis Lua script (`INCR` plus first-write `PEXPIRE`) for both `/api/v1/auth/login` and `/api/v1/auth/register`. `AuthRateLimitFilter` runs before authentication processing. The default is 10 combined attempts per client IP per minute, configurable through `AUTH_RATE_LIMIT_REQUESTS` and `AUTH_RATE_LIMIT_WINDOW`.
 
-**Required change:** Add a dedicated, atomic Redis limiter for authentication attempts with a carefully chosen key strategy, generic failure responses, bounded memory/TTL, and fail-closed or explicitly documented degraded behavior. Avoid permanent account lockouts that enable denial of service. Test concurrent attempts and Redis failure behavior.
+**Risk addressed:** Repeated requests from one client address are rejected before BCrypt or registration database work. Exhausted clients receive `429` with `Retry-After`; Redis failures fail closed with `503`. Redis keys contain a SHA-256 hash of the address rather than the raw address. No account lockout is introduced.
+
+**Tests:** Four Redis Testcontainers tests cover shared capacity, address isolation, expiry, and concurrent requests. Four filter tests cover allowed requests, `429`, Redis-failure `503`, and non-authentication routes. The full CI suite passed with 49 tests (0 failures/errors): [GitHub Actions run](https://github.com/dolly-bit/API_Forge/actions/runs/46612403841).
+
+**Limitations:** This is an IP-only first layer, not a complete credential-stuffing defense; distributed attacks can use many addresses, while NAT/shared networks can cause legitimate users to share a bucket. The filter deliberately uses `getRemoteAddr()` and does not trust `X-Forwarded-For`; deployments behind a reverse proxy need an explicit trusted-proxy configuration before real client IPs can be used safely. Revisit per-identity limits and proxy handling before public deployment.
 
 ### P1 — DNS filtering is custom defense-in-depth, not a complete egress boundary
 
@@ -79,7 +85,7 @@ These are meaningful controls, but they do not by themselves establish productio
 ## Test and acceptance plan
 
 - JWT configuration: local startup remains supported; non-local startup fails for missing, short, and development-default secrets.
-- Authentication throttling: concurrent attempts cannot exceed the configured window; expiry and Redis failure behavior are deterministic; successful login behavior remains correct.
+- Authentication throttling: implemented per-IP shared login/registration fixed-window limit; concurrent attempts cannot exceed capacity; expiry and Redis failure behavior are covered. Add trusted-proxy handling and a per-identity defense before public deployment.
 - API-key validation: invalid, expired, revoked, and inactive-application keys remain rejected; last-used writes are throttled without changing authentication results.
 - SSRF/DNS: reject loopback, private, link-local, multicast, reserved/documentation, IPv4-mapped IPv6, mixed public/private DNS answers, and rebinding attempts; preserve HTTPS hostname verification.
 - Usage lifecycle: reservation remains atomic; finalization is idempotent; stale pending events are observable and reconciliation is bounded.
