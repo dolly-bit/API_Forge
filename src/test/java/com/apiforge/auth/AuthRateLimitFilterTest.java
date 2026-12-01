@@ -17,13 +17,13 @@ class AuthRateLimitFilterTest {
 
     private final AuthRateLimiter limiter = mock(AuthRateLimiter.class);
     private final AuthRateLimitFilter filter =
-            new AuthRateLimitFilter(limiter, new ObjectMapper());
+            new AuthRateLimitFilter(limiter, new ObjectMapper().findAndRegisterModules());
 
     @Test
     void allowedAuthenticationRequestContinuesThroughChain() throws Exception {
         when(limiter.check("203.0.113.10"))
                 .thenReturn(new AuthRateLimitDecision(true, 10, 9, 60));
-        MockHttpServletRequest request = request("/api/v1/auth/login");
+        MockHttpServletRequest request = request("/api/v1/auth/login", "203.0.113.10");
         MockHttpServletResponse response = new MockHttpServletResponse();
         MockFilterChain chain = new MockFilterChain();
 
@@ -38,7 +38,7 @@ class AuthRateLimitFilterTest {
     void exhaustedAuthenticationRequestReturns429AndRetryAfter() throws Exception {
         when(limiter.check("203.0.113.11"))
                 .thenReturn(new AuthRateLimitDecision(false, 10, 0, 27));
-        MockHttpServletRequest request = request("/api/v1/auth/register");
+        MockHttpServletRequest request = request("/api/v1/auth/register", "203.0.113.11");
         MockHttpServletResponse response = new MockHttpServletResponse();
 
         filter.doFilter(request, response, new MockFilterChain());
@@ -52,7 +52,7 @@ class AuthRateLimitFilterTest {
     void redisFailureFailsClosedWith503() throws Exception {
         when(limiter.check("203.0.113.12"))
                 .thenThrow(new DataAccessResourceFailureException("Redis unavailable"));
-        MockHttpServletRequest request = request("/api/v1/auth/login");
+        MockHttpServletRequest request = request("/api/v1/auth/login", "203.0.113.12");
         MockHttpServletResponse response = new MockHttpServletResponse();
 
         filter.doFilter(request, response, new MockFilterChain());
@@ -63,7 +63,7 @@ class AuthRateLimitFilterTest {
 
     @Test
     void unrelatedRequestsAreNotRateLimited() throws Exception {
-        MockHttpServletRequest request = request("/api/v1/users/me");
+        MockHttpServletRequest request = request("/api/v1/users/me", "203.0.113.13");
         MockHttpServletResponse response = new MockHttpServletResponse();
 
         filter.doFilter(request, response, new MockFilterChain());
@@ -72,10 +72,10 @@ class AuthRateLimitFilterTest {
         verify(limiter, org.mockito.Mockito.never()).check(org.mockito.ArgumentMatchers.anyString());
     }
 
-    private MockHttpServletRequest request(String path) {
+    private MockHttpServletRequest request(String path, String remoteAddress) {
         MockHttpServletRequest request = new MockHttpServletRequest("POST", path);
         request.setServletPath(path);
-        request.setRemoteAddr("203.0.113." + (path.endsWith("login") ? "10" : "11"));
+        request.setRemoteAddr(remoteAddress);
         return request;
     }
 }
