@@ -35,6 +35,10 @@ apiforge:
     rate-limit:
       requests: ${GATEWAY_RATE_LIMIT_REQUESTS:60}
       window: ${GATEWAY_RATE_LIMIT_WINDOW:PT1M}
+  auth:
+    rate-limit:
+      requests: ${AUTH_RATE_LIMIT_REQUESTS:10}
+      window: ${AUTH_RATE_LIMIT_WINDOW:PT1M}
 security:
   jwt:
     # No committed signing-secret fallback: the application must receive JWT_SECRET.
