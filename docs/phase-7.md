@@ -44,11 +44,15 @@ These are meaningful controls, but they do not by themselves establish productio
 
 ### P1 — DNS filtering is custom defense-in-depth, not a complete egress boundary
 
-**Evidence:** `PublicAddressDnsResolver` rejects several private, loopback, link-local, special-purpose, and transition ranges and is wired into the actual Apache HttpClient socket resolver. The destination also requires an exact hostname allowlist.
+**Status: Partially hardened on `development`; deployment controls and authoritative range maintenance remain outstanding.**
 
-**Risk:** A hand-maintained address-range denylist can miss special-purpose or newly allocated ranges. Application-level checks alone are not a complete SSRF boundary.
+**Evidence:** `PublicAddressDnsResolver` is installed directly on the Apache HttpClient connection manager, so the DNS answers validated are the answers used for the socket connection. It rejects a conservative set of IPv4 special-purpose/private ranges and accepts IPv6 only from global-unicast space (`2000::/3`) after excluding selected protocol-assignment, documentation, transition, and NAT64 prefixes. Every returned A/AAAA address must pass; a mixed public/private answer set is rejected. The exact hostname allowlist and HTTPS requirement remain in place.
 
-**Required change:** Expand and test IPv4/IPv6 special-purpose address coverage using maintained authoritative range data or a carefully reviewed allowlist policy. Preserve the resolver used for the actual socket connection. Document and enforce outbound network restrictions at deployment time where possible. Test mixed public/private DNS answers and rebinding scenarios.
+**Risk:** The address policy is still hand-maintained and is not a generated, automatically updated copy of the IANA special-purpose registries. Application-level checks alone are not a complete SSRF boundary. DNS rebinding protection also depends on all outbound connections continuing to use this configured connection manager; alternate HTTP clients or future code paths could bypass it.
+
+**Tests:** Seven resolver tests cover private/shared/link-local IPv4, documentation and special-purpose IPv4 ranges, non-global and special-purpose IPv6, IPv4-mapped IPv6, mixed A/AAAA answers, empty answers, and accepted public addresses. The full CI suite passed with 51 tests (0 failures/errors): [GitHub Actions run](https://github.com/dolly-bit/API_Forge/actions/runs/46613833409).
+
+**Remaining work:** Generate or regularly verify the denylist against maintained IANA IPv4/IPv6 special-purpose registries; add regression coverage for registry updates and any newly identified ranges. Keep this resolver mandatory for every outbound HTTP client. Add deployment-level egress rules that deny private, link-local, loopback, metadata-service, and other internal destinations. Do not describe this as complete SSRF protection until those controls and a deployment review are in place.
 
 ### P2 — API-key last-used tracking writes on every gateway request
 
