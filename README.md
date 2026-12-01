@@ -4,7 +4,7 @@ APIForge is a developer-facing API access platform built with Java and Spring Bo
 
 ## Current milestone
 
-**Phase 5 — subscriptions and monthly usage metering: implemented; GitHub Actions verification passed.**
+**Phase 6 — usage analytics and operational visibility: implemented on `development`; local Maven verification passed (40 tests, 0 failures, 0 errors, 0 skipped). GitHub Actions verification for this development-branch commit is pending.**
 
 The platform supports account registration and login, stateless JWT access tokens, role-based authorization, application ownership, API-key creation/listing/revocation, owner-managed upstreams and routes, and an API-key-authenticated reverse-proxy gateway. The gateway enforces an atomic Redis-backed fixed-window limit per API key and route, plus a PostgreSQL-backed monthly request quota shared by all API keys in an application.
 
