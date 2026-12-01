@@ -22,7 +22,7 @@ These are meaningful controls, but they do not by themselves establish productio
 
 ### P1 — Production JWT secret can silently use a committed fallback
 
-<badge>Resolved on development</badge>
+**Status: Resolved on `development`.**
 
 **Evidence:** `src/main/resources/application.yml` now uses `secret: ${JWT_SECRET:}` with no committed fallback. `SecurityConfig.jwtSecretKey` rejects values shorter than 32 UTF-8 bytes. `SecurityConfigTest` covers both blank and short values.
 
@@ -32,7 +32,7 @@ These are meaningful controls, but they do not by themselves establish productio
 
 ### P1 — Authentication endpoints have no explicit abuse throttling
 
-<badge>Implemented on development; limitations remain</badge>
+**Status: Implemented on `development`; limitations remain.**
 
 **Evidence:** `AuthRateLimiter` uses one atomic Redis Lua script (`INCR` plus first-write `PEXPIRE`) for both `/api/v1/auth/login` and `/api/v1/auth/register`. `AuthRateLimitFilter` runs before authentication processing. The default is 10 combined attempts per client IP per minute, configurable through `AUTH_RATE_LIMIT_REQUESTS` and `AUTH_RATE_LIMIT_WINDOW`.
 
