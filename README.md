@@ -4,7 +4,7 @@ APIForge is a developer-facing API access platform built with Java and Spring Bo
 
 ## Current milestone
 
-**Phase 6 — usage analytics and operational visibility: implemented on `development`; local Maven verification passed (40 tests, 0 failures, 0 errors, 0 skipped). GitHub Actions verification for this development-branch commit is pending.**
+**Phase 7 — security hardening: in progress on `development`.** JWT fallback removal and Redis-backed authentication throttling are implemented. GitHub Actions passed `mvn verify` with 49 tests (0 failures, 0 errors, 0 skipped) on the current implementation.
 
 The platform supports account registration and login, stateless JWT access tokens, role-based authorization, application ownership, API-key creation/listing/revocation, owner-managed upstreams and routes, and an API-key-authenticated reverse-proxy gateway. The gateway enforces an atomic Redis-backed fixed-window limit per API key and route, plus a PostgreSQL-backed monthly request quota shared by all API keys in an application.
 
@@ -113,6 +113,10 @@ Allowed responses include `RateLimit-Limit`, `RateLimit-Remaining`, and `RateLim
 
 The fixed-window counter is atomic through a Redis Lua script and shared by independent APIForge limiter instances using the same Redis. Its known trade-off is boundary bursting: a client may consume one full window immediately before expiry and another immediately after it. This is not a token bucket.
 
+### Authentication rate limiting (Phase 7)
+
+Login and registration share an atomic Redis fixed-window limit. The default is 10 combined attempts per client IP per minute; configure it with `AUTH_RATE_LIMIT_REQUESTS` and `AUTH_RATE_LIMIT_WINDOW` (ISO-8601 duration, for example `PT1M`). Rejected requests return HTTP 429 with `Retry-After`; Redis failures fail closed with HTTP 503. Redis keys contain a SHA-256 hash of the client address, not the raw address. The filter uses the servlet connection address and deliberately does not trust `X-Forwarded-For`; configure a trusted-proxy boundary before deploying behind a reverse proxy. IP-only throttling is a first layer, not a complete credential-stuffing defense, and shared NATs can share a limit.
+
 ### Subscriptions and monthly usage (Phase 5)
 
 - `GET /api/v1/plans` — list active plans and their monthly request limits.
@@ -131,7 +135,7 @@ A usage event starts as `PENDING` and is finalized with the upstream status and 
 
 ## Security configuration
 
-Set `JWT_SECRET` to a unique cryptographically random value of at least 32 bytes in every non-local environment. Never reuse the development fallback. Keep health details disabled in externally accessible environments.
+Set `JWT_SECRET` to a unique cryptographically random value of at least 32 bytes in every environment. The application has no committed fallback and fails startup if the value is missing or too short. Keep health details disabled in externally accessible environments.
 
 New users receive the `USER` role. Administrative role assignment is an operational task and is not exposed as public self-service registration.
 
@@ -152,7 +156,7 @@ New users receive the `USER` role. Administrative role assignment is an operatio
 4. Atomic distributed rate limiting with Redis — complete and merged
 5. Plans, monthly quotas, and durable usage events — complete
 6. Usage analytics and operational visibility — implemented on `development`; local verification recorded in [Phase 6](docs/phase-6.md)
-7. Security, reliability, and performance hardening — audit and prioritized plan recorded in [Phase 7](docs/phase-7.md); implementation in progress
+7. Security, reliability, and performance hardening — JWT fallback removal and authentication rate limiting implemented; remaining findings and limitations tracked in [Phase 7](docs/phase-7.md)
 8. Deployment, CI/CD, and portfolio documentation — planned
 
 See `docs/` for architecture and milestone notes.
