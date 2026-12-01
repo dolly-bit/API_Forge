@@ -87,4 +87,7 @@ class PublicAddressDnsResolverTest {
         result[0] = InetAddress.getByName("127.0.0.1");
         assertEquals(ipv4, publicResolver.resolve("api.example.com")[0]);
     }
+    private void assertRejected(String host) {
+        assertThrows(UnknownHostException.class, () -> resolver.resolve(host), host);
+    }
 }
