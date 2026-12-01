@@ -37,8 +37,8 @@ apiforge:
       window: ${GATEWAY_RATE_LIMIT_WINDOW:PT1M}
 security:
   jwt:
-    # Development-only fallback. Always set JWT_SECRET to a unique random value outside local development.
-    secret: ${JWT_SECRET:local-development-only-secret-change-this-before-deployment-2026}
+    # No committed signing-secret fallback: the application must receive JWT_SECRET.
+    secret: ${JWT_SECRET:}
     access-token-ttl: ${JWT_ACCESS_TOKEN_TTL:PT15M}
 management:
   endpoints:
