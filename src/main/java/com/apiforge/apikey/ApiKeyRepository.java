@@ -21,10 +21,10 @@ public interface ApiKeyRepository extends JpaRepository<ApiKey, UUID> {
      */
     @Modifying
     @Query("""
-            update ApiKey key
-               set key.lastUsedAt = :usedAt
-             where key.id = :id
-               and (key.lastUsedAt is null or key.lastUsedAt < :cutoff)
+            update ApiKey apiKey
+               set apiKey.lastUsedAt = :usedAt
+             where apiKey.id = :id
+               and (apiKey.lastUsedAt is null or apiKey.lastUsedAt < :cutoff)
             """)
     int touchLastUsedAtIfOlderThan(@Param("id") UUID id,
                                    @Param("usedAt") Instant usedAt,
