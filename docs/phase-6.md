@@ -45,4 +45,7 @@ Aggregations execute in PostgreSQL using filtered counts, AVG and `percentile_co
 
 ## Verification status
 
-Implementation and integration tests must pass on the development branch before this phase is considered complete or merged to main.
+- Local verification on 2026-12-01: `mvn --batch-mode verify` completed successfully with **40 tests, 0 failures, 0 errors, and 0 skipped**. The Spring Boot executable JAR was packaged successfully.
+- This result was produced on the synchronized `development` branch at the time of the run.
+- GitHub Actions verification for the development-branch commit is pending; the CI workflow now includes pushes and pull requests targeting `development`.
+- Phase 6 is implemented on `development`. It should not be described as merged to `main` until a merge is completed and verified.
