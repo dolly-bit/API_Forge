@@ -34,6 +34,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @Testcontainers
 @SpringBootTest
@@ -161,7 +162,7 @@ class AnalyticsServiceIntegrationTest {
     private QuotaReservation reserve(UUID applicationId, UUID apiKeyId, UUID routeId) {
         QuotaReservation reservation = usage.reserve(
                 applicationId, apiKeyId, routeId, "GET", "orders");
-        assertEquals(true, reservation.allowed());
+        assertTrue(reservation.allowed());
         return reservation;
     }
 }
