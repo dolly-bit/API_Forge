@@ -151,8 +151,8 @@ New users receive the `USER` role. Administrative role assignment is an operatio
 3. Safe upstream routing and gateway behavior — merged
 4. Atomic distributed rate limiting with Redis — complete and merged
 5. Plans, monthly quotas, and durable usage events — complete
-6. Usage analytics and operational visibility
-7. Security, reliability, and performance hardening
-8. Deployment, CI/CD, and portfolio documentation
+6. Usage analytics and operational visibility — implemented on `development`; local verification recorded in [Phase 6](docs/phase-6.md)
+7. Security, reliability, and performance hardening — audit and prioritized plan recorded in [Phase 7](docs/phase-7.md); implementation in progress
+8. Deployment, CI/CD, and portfolio documentation — planned
 
 See `docs/` for architecture and milestone notes.
