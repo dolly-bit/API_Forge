@@ -42,13 +42,17 @@ A scheduled, bounded reconciler processes at most 100 stale events per run by de
 
 Spring Boot Actuator exposes health, info, and metrics endpoints. Metrics are authenticated by the existing security chain; only health and info remain public. The reconciliation worker records `apiforge.usage.events.reconciled{outcome=unknown}`. Never put API keys, JWTs, user IDs, or arbitrary route values into metric labels.
 
+### Repeatable load-test harness
+
+An opt-in k6 profile is committed under `load-tests/`. It ramps to 20 virtual users, records latency/error thresholds, and exports a JSON summary. It must be run against a disposable test application because every successful request consumes gateway capacity and monthly quota. No benchmark result is claimed until a real run and its environment metadata are recorded.
+
 ## Remaining external validation and production gates
 
-1. **Authoritative SSRF policy:** replace or continuously validate the hand-maintained address denylist against the IANA IPv4/IPv6 special-purpose registries. Add registry-update regression tests. Application-level DNS filtering is not a complete network egress boundary.
+1. **Authoritative SSRF policy:** replace or continuously validate the hand-maintained address denylist against the IANA IPv4/IPv6 special-purpose registries. Add registry-update regression tests. The registries document address-purpose flags and explicitly warn that registry entries do not guarantee routability in a particular network context. See [IANA IPv4 Special-Purpose Address Registry](https://www.iana.org/assignments/iana-ipv4-special-registry) and [IANA IPv6 Special-Purpose Address Space](https://www.iana.org/assignments/iana-ipv6-special-registry).
 2. **Deployment egress:** configure the hosting network/firewall to block loopback, private, link-local, cloud metadata, and internal service destinations. This cannot be completed from repository code alone; it must be applied and verified in the actual hosting environment.
 3. **Outbound client inventory:** audit every outbound HTTP/socket client and prove it uses the protected resolver. No bypassing client should be added.
 4. **Trusted reverse proxy:** if deployed behind a proxy, configure exact trusted proxy ranges at the edge before using forwarded client IPs. Do not trust arbitrary X-Forwarded-For.
-5. **Load test:** run a documented workload and record throughput, p50/p95/p99 latency, error rate, Hikari pool utilization, Redis latency, and pending/unknown event counts. A unit/integration suite does not prove capacity.
+5. **Load test:** run the k6 profile and record throughput, p50/p95/p99 latency, error rate, Hikari pool utilization, Redis latency, and pending/unknown event counts. A unit/integration suite does not prove capacity.
 6. **Deployment validation:** verify TLS termination, secrets, database/Redis persistence and access control, backups/restore, health probes, graceful shutdown, and alert delivery in the target environment.
 
 ## Test and acceptance plan
