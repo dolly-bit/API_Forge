@@ -55,6 +55,11 @@ class SecurityConfigTest {
     }
 
     @Test
+    void blankJwtSecretIsRejected() {
+        assertThrows(IllegalStateException.class, () -> securityConfig.jwtSecretKey(""));
+    }
+
+    @Test
     void roleClaimMapsToSpringRoleAuthority() {
         Jwt jwt = Jwt.withTokenValue("test-token")
                 .header("alg", "HS256")
