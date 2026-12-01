@@ -29,6 +29,15 @@ server:
   port: ${SERVER_PORT:8080}
   shutdown: graceful
 apiforge:
+  apikey:
+    # Last-used is approximate telemetry, not an authentication decision.
+    # Writes are limited to one per key per interval (default five minutes).
+    last-used-write-interval: ${API_KEY_LAST_USED_WRITE_INTERVAL:PT5M}
+  usage:
+    reconciliation:
+      stale-after: ${USAGE_RECONCILIATION_STALE_AFTER:PT5M}
+      interval: ${USAGE_RECONCILIATION_INTERVAL:PT1M}
+      batch-size: ${USAGE_RECONCILIATION_BATCH_SIZE:100}
   gateway:
     # Comma-separated exact hostnames. Empty means no upstream destinations are permitted.
     allowed-hosts: ${GATEWAY_ALLOWED_HOSTS:}
@@ -48,7 +57,7 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,metrics
   endpoint:
     health:
       probes:

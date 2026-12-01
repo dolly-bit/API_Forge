@@ -2,6 +2,7 @@ package com.apiforge.apikey;
 
 import com.apiforge.application.PlatformApplication;
 import com.apiforge.application.PlatformApplicationRepository;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -11,6 +12,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.HexFormat;
@@ -24,6 +26,9 @@ public class ApiKeyService {
     private final SecureRandom secureRandom = new SecureRandom();
     private final ApiKeyRepository apiKeys;
     private final PlatformApplicationRepository applications;
+
+    @Value("${apiforge.apikey.last-used-write-interval:PT5M}")
+    private Duration lastUsedWriteInterval = Duration.ofMinutes(5);
 
     public ApiKeyService(ApiKeyRepository apiKeys, PlatformApplicationRepository applications) {
         this.apiKeys = apiKeys;
@@ -70,7 +75,8 @@ public class ApiKeyService {
 
     /**
      * Authenticates a gateway key and returns its application scope.
-     * A key is unusable when its application is missing or inactive.
+     * Last-used reporting is deliberately throttled to avoid one database
+     * write per gateway request. Revocation and expiry checks remain immediate.
      */
     @Transactional
     public java.util.Optional<AuthenticatedApiKey> authenticate(String rawKey) {
@@ -85,7 +91,8 @@ public class ApiKeyService {
                         .filter(application -> "ACTIVE".equals(application.getStatus()))
                         .isPresent())
                 .map(key -> {
-                    key.markUsed(now);
+                    apiKeys.touchLastUsedAtIfOlderThan(
+                            key.getId(), now, now.minus(lastUsedWriteInterval));
                     return new AuthenticatedApiKey(key.getId(), key.getApplicationId());
                 });
     }
