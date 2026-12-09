@@ -2,7 +2,6 @@ package com.apiforge.gateway;
 
 import okhttp3.MockResponse;
 import okhttp3.mockwebserver.MockWebServer;
-import org.apache.hc.client5.http.DnsResolver;
 import org.apache.hc.client5.http.classic.methods.HttpGet;
 import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
 import org.junit.jupiter.api.Test;
@@ -30,24 +29,15 @@ class GatewayHttpClientConfigurationTest {
 
             // This deliberately permissive resolver keeps the test local; production uses
             // PublicAddressDnsResolver. The assertion isolates redirect configuration.
-            DnsResolver localTestResolver = new DnsResolver() {
+            PublicAddressDnsResolver localTestResolver = new PublicAddressDnsResolver() {
                 @Override
                 public InetAddress[] resolve(String host) throws UnknownHostException {
-                    if ("redirect.example".equalsIgnoreCase(host)) {
-                        return new InetAddress[]{InetAddress.getByName("127.0.0.1")};
-                    }
-                    return InetAddress.getAllByName(host);
-                }
-
-                @Override
-                public String resolveCanonicalHostname(String host) {
-                    return host;
+                    return new InetAddress[]{InetAddress.getByName("127.0.0.1")};
                 }
             };
 
             GatewayHttpClientConfiguration configuration = new GatewayHttpClientConfiguration();
-            try (CloseableHttpClient client = configuration.gatewayHttpClient(
-                    new PublicAddressDnsResolver(host -> localTestResolver.resolve(host)))) {
+            try (CloseableHttpClient client = configuration.gatewayHttpClient(localTestResolver)) {
                 URI uri = new URI("http://redirect.example:" + server.getPort() + "/start");
                 int status = client.execute(new HttpGet(uri), response -> response.getCode());
 
