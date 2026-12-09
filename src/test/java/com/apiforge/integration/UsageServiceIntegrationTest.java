@@ -35,6 +35,7 @@ import java.util.concurrent.Future;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -221,8 +222,8 @@ class UsageServiceIntegrationTest {
                 assertEquals(200, responseStatus);
                 assertEquals(25L, durationMs);
             } else {
-                assertEquals(null, responseStatus);
-                assertEquals(null, durationMs);
+                assertNull(responseStatus);
+                assertNull(durationMs);
             }
         } finally {
             executor.shutdownNow();
