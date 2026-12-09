@@ -1,6 +1,6 @@
 package com.apiforge.gateway;
 
-import okhttp3.MockResponse;
+import okhttp3.mockwebserver.MockResponse;
 import okhttp3.mockwebserver.MockWebServer;
 import org.apache.hc.client5.http.classic.methods.HttpGet;
 import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
@@ -41,11 +41,11 @@ class GatewayHttpClientConfigurationTest {
                 URI uri = new URI("http://redirect.example:" + server.getPort() + "/start");
                 int status = client.execute(new HttpGet(uri), response -> response.getCode());
 
-                assertTrue(status == 302, "The gateway client should return the redirect response unchanged");
+                assertEquals(302, status, "The gateway client should return the redirect response unchanged");
                 var firstRequest = server.takeRequest(1, TimeUnit.SECONDS);
-                assertTrue(firstRequest != null, "The initial request should reach the local test server");
-                assertTrue("/start".equals(firstRequest.getPath()));
-                assertTrue(server.takeRequest(250, TimeUnit.MILLISECONDS) == null,
+                assertNotNull(firstRequest, "The initial request should reach the local test server");
+                assertEquals("/start", firstRequest.getPath());
+                assertNull(server.takeRequest(250, TimeUnit.MILLISECONDS),
                         "The redirected request must not be sent");
             }
         }
