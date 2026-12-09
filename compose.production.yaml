@@ -51,7 +51,7 @@ services:
     volumes:
       - apiforge_postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U \"$$\{POSTGRES_USER\}\" -d \"$$\{POSTGRES_DB\}\""]
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:?Set DB_USERNAME} -d ${DB_NAME:?Set DB_NAME}"]
       interval: 5s
       timeout: 3s
       retries: 15
@@ -70,7 +70,7 @@ services:
     volumes:
       - apiforge_redis_data:/data
     healthcheck:
-      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$\{REDIS_PASSWORD\}\" redis-cli ping | grep -q PONG"]
+      test: ["CMD-SHELL", "REDISCLI_AUTH=$$REDIS_PASSWORD redis-cli ping | grep -q PONG"]
       interval: 5s
       timeout: 3s
       retries: 15
