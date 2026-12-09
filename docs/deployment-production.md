@@ -32,6 +32,8 @@ openssl rand -base64 48
 
 Use a separate generated value for each secret. Do not paste secrets into source control, issue comments, logs, or chat. The Compose file intentionally refuses to start when required values are missing.
 
+Environment variables are visible to users with sufficient Docker daemon or host-level privileges (for example, through container inspection). Restrict Docker daemon access to trusted operators. For higher-assurance deployments, use a secrets manager or a supported mounted-secret integration and ensure the application is configured to read secrets from that mechanism; do not assume ordinary Compose environment variables are hidden from host administrators.
+
 ## Validate before starting
 
 With the required variables injected into the shell, validate the fully rendered configuration:
@@ -64,7 +66,7 @@ The Compose bridge network is not an egress firewall. The gateway makes outbound
 
 Allow only the outbound DNS and HTTPS traffic required by the service. Verify the actual policy from inside the running API container or an equivalent isolated test environment. Do not assume that the application's DNS checks replace network-level egress controls.
 
-The application uses the servlet connection address for authentication throttling and deliberately does not trust arbitrary `X-Forwarded-For`. Keep the reverse proxy as the only ingress path, configure it to overwrite forwarded headers, and only add trusted-proxy support after exact proxy address ranges are configured and tested.
+The application uses the servlet connection address for authentication throttling and deliberately does not trust arbitrary `X-Forwarded-For`. Keep the reverse proxy as the only public ingress path, configure it to overwrite forwarded headers, and only add trusted-proxy support after exact proxy address ranges are configured and tested. Host-local processes and administrators may still be able to connect to the loopback-bound API.
 
 ## Operations checklist
 
