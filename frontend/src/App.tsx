@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import type { FormEvent, ReactNode } from 'react'
 import {
-  Activity, ArrowDownRight, ArrowUpRight, ArrowUpRightFromSquare, Bell, Boxes, Braces,
+  Activity, ArrowUpRight, ArrowUpRightFromSquare, Bell, Boxes, Braces,
   Check, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Command, Copy, CreditCard,
-  Database, Ellipsis, ExternalLink, Eye, EyeOff, FileCode2, Gauge, Globe2, KeyRound,
-  LayoutDashboard, LifeBuoy, LogOut, Menu, Plus, Radio, Search, Send, Settings2,
+  Database, Ellipsis, Eye, EyeOff, Gauge, Globe2, KeyRound,
+  LayoutDashboard, LifeBuoy, LogOut, Menu, Plus, Radio, Send,
   ShieldCheck, Sparkles, Terminal, Trash2, TrendingUp, Webhook, X, Zap
 } from 'lucide-react'
 import {
@@ -108,7 +109,7 @@ function App() {
     }
   }, [token, selectedAppId, loadWorkspace])
 
-  const authenticate = async (event: React.FormEvent) => {
+  const authenticate = async (event: FormEvent) => {
     event.preventDefault(); setLoading(true)
     try {
       const endpoint = authMode === 'login' ? '/api/v1/auth/login' : '/api/v1/auth/register'
@@ -255,9 +256,9 @@ function App() {
         </header>
 
         <div className="content-wrap">
-          {page === 'overview' && <OverviewPage user={user} app={selectedApp} applications={applications} usage={usage} events={events} chartData={chartData} successRate={successRate} latency={latency} onNewApp={() => setModal('application')} onNavigate={setPage} loading={loading} />}
+          {page === 'overview' && <OverviewPage user={user} app={selectedApp} applications={applications} usage={usage} events={events} chartData={chartData} successRate={successRate} latency={latency} onNewApp={() => setModal('application')} onNavigate={setPage} />}
           {page === 'applications' && <ApplicationsPage applications={applications} selectedId={selectedAppId} onSelect={setSelectedAppId} onCreate={() => setModal('application')} />}
-          {page === 'keys' && <KeysPage keys={keys} onCreate={() => setModal('key')} onRevoke={revokeKey} newSecret={newSecret} showSecret={showSecret} setShowSecret={setShowSecret} onDismissSecret={() => setNewSecret('')} />}
+          {page === 'keys' && <KeysPage keys={keys} onCreate={() => setModal('key')} onRevoke={revokeKey}  />}
           {page === 'gateway' && <GatewayPage upstreams={upstreams} routes={routes} onAddUpstream={() => setModal('upstream')} onAddRoute={() => setModal('route')} onToggle={updateStatus} />}
           {page === 'usage' && <UsagePage usage={usage} events={events} chartData={chartData} successRate={successRate} latency={latency} />}
           {page === 'playground' && <PlaygroundPage state={playground} setState={setPlayground} result={playResult} onSubmit={runPlayground} />}
@@ -308,7 +309,7 @@ function AuthScreen({ mode, setMode, form, setForm, onSubmit, loading, notice }:
 function OverviewPage({ user, app, applications, usage, events, chartData, successRate, latency, onNewApp, onNavigate, loading }: {
   user: AuthUser | null; app: Application | null; applications: Application[]; usage: Usage | null; events: UsageEvent[];
   chartData: { day: string; requests: number }[]; successRate: number | null; latency: number | null;
-  onNewApp: () => void; onNavigate: (page: Page) => void; loading: boolean
+  onNewApp: () => void; onNavigate: (page: Page) => void
 }) {
   const total = usage?.consumed || 0
   const percent = usage && usage.limit ? Math.min(100, Math.round(usage.consumed / usage.limit * 100)) : 0
@@ -350,8 +351,7 @@ function ApplicationsPage({ applications, selectedId, onSelect, onCreate }: { ap
 }
 
 function KeysPage({ keys, onCreate, onRevoke, newSecret, showSecret, setShowSecret, onDismissSecret }: {
-  keys: ApiKey[]; onCreate: () => void; onRevoke: (id: string) => void; newSecret: string;
-  showSecret: boolean; setShowSecret: (show: boolean) => void; onDismissSecret: () => void
+  keys: ApiKey[]; onCreate: () => void; onRevoke: (id: string) => void
 }) {
   return <div className="page-stack"><PageHeader eyebrow="ACCESS MANAGEMENT" title="API keys" subtitle="Issue credentials for services that need to call your gateway." action={<button className="button button-primary" onClick={onCreate}><Plus size={16} /> Generate key</button>} />
     <div className="info-banner"><div className="info-banner-icon"><ShieldCheck size={18} /></div><div><strong>Secrets are only shown once</strong><span>APIForge stores a SHA-256 hash, never the original key. Create a replacement if you lose a secret.</span></div></div>
@@ -411,7 +411,7 @@ function PlaygroundPage({ state, setState, result, onSubmit }: {
   </div>
 }
 
-function PageHeader({ eyebrow, title, subtitle, action }: { eyebrow: string; title: string; subtitle: string; action?: React.ReactNode }) {
+function PageHeader({ eyebrow, title, subtitle, action }: { eyebrow: string; title: string; subtitle: string; action?: ReactNode }) {
   return <div className="page-heading"><div><div className="eyebrow">{eyebrow}</div><h1>{title}<span className="heading-period">.</span></h1><p>{subtitle}</p></div>{action}</div>
 }
 function Field({ label, optional, children }: { label: string; optional?: boolean; children: React.ReactNode }) {
