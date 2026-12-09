@@ -73,6 +73,10 @@ public class PublicAddressDnsResolver implements DnsResolver {
         // IETF protocol assignments and special-purpose 2001::/23.
         if (first == 0x20 && second == 0x01 && (b[2] & 0xfe) == 0x00) return false;
         if (first == 0x20 && second == 0x01
+                && (b[2] & 0xff) == 0x00 && (b[3] & 0xff) == 0x02) {
+            return false; // 2001:2::/48 benchmarking
+        }
+        if (first == 0x20 && second == 0x01
                 && (b[2] & 0xff) == 0x0d && (b[3] & 0xff) == 0xb8) return false; // 2001:db8::/32
         if (first == 0x20 && second == 0x02) return false; // 6to4
         if (first == 0x3f && second == 0xff && (b[2] & 0xf0) == 0x00) return false; // 3fff::/20
