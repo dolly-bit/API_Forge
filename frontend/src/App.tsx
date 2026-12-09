@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import {
   Activity, ArrowUpRight, ArrowUpRightFromSquare, Bell, Boxes, Braces,
-  Check, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Command, Copy, CreditCard,
+  Check, ChevronDown, ChevronRight, CircleHelp, Command, Copy, CreditCard,
   Database, Ellipsis, Eye, EyeOff, Gauge, Globe2, KeyRound,
   LayoutDashboard, LifeBuoy, LogOut, Menu, Plus, Radio, Send,
   ShieldCheck, Sparkles, Terminal, Trash2, TrendingUp, Webhook, X, Zap
@@ -306,7 +306,7 @@ function AuthScreen({ mode, setMode, form, setForm, onSubmit, loading, notice }:
   </div>
 }
 
-function OverviewPage({ user, app, applications, usage, events, chartData, successRate, latency, onNewApp, onNavigate, loading }: {
+function OverviewPage({ user, app, applications, usage, events, chartData, successRate, latency, onNewApp, onNavigate }: {
   user: AuthUser | null; app: Application | null; applications: Application[]; usage: Usage | null; events: UsageEvent[];
   chartData: { day: string; requests: number }[]; successRate: number | null; latency: number | null;
   onNewApp: () => void; onNavigate: (page: Page) => void
@@ -350,7 +350,7 @@ function ApplicationsPage({ applications, selectedId, onSelect, onCreate }: { ap
   </div>
 }
 
-function KeysPage({ keys, onCreate, onRevoke, newSecret, showSecret, setShowSecret, onDismissSecret }: {
+function KeysPage({ keys, onCreate, onRevoke }: {
   keys: ApiKey[]; onCreate: () => void; onRevoke: (id: string) => void
 }) {
   return <div className="page-stack"><PageHeader eyebrow="ACCESS MANAGEMENT" title="API keys" subtitle="Issue credentials for services that need to call your gateway." action={<button className="button button-primary" onClick={onCreate}><Plus size={16} /> Generate key</button>} />
