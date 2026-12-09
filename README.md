@@ -160,3 +160,12 @@ New users receive the `USER` role. Administrative role assignment is an operatio
 8. Deployment, CI/CD, and portfolio documentation — planned
 
 See `docs/` for architecture and milestone notes.
+
+
+## Production deployment template
+
+A hardened single-host Compose template is provided in [compose.production.yaml](compose.production.yaml), with setup instructions and external infrastructure requirements in [docs/deployment-production.md](docs/deployment-production.md).
+
+The production template requires explicit database credentials, a Redis password, and a JWT signing secret. PostgreSQL and Redis have no published host ports; the API binds to host loopback for a TLS-terminating reverse proxy. The API container uses a read-only root filesystem, drops Linux capabilities, and runs as the non-root Dockerfile user.
+
+**Important:** this Compose configuration does not enforce outbound network restrictions. Production still requires host/cloud egress controls to block private, loopback, link-local, metadata, and internal destinations. Do not describe the gateway as completely SSRF-proof.
