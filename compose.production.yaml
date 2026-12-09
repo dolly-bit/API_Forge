@@ -5,6 +5,7 @@ services:
       dockerfile: Dockerfile
     image: apiforge:production
     restart: unless-stopped
+    stop_grace_period: 30s
     init: true
     read_only: true
     tmpfs:
@@ -16,6 +17,12 @@ services:
     pids_limit: 200
     ports:
       - "127.0.0.1:${APP_PORT:-8080}:8080"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/actuator/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
     environment:
       SERVER_PORT: "8080"
       DB_HOST: postgres
