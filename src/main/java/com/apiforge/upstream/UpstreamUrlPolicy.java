@@ -79,7 +79,13 @@ public class UpstreamUrlPolicy {
                 || host.equals("0.0.0.0")
                 || host.equals("::1")
                 || host.contains(":")
-                || host.matches("\\d{1,3}(\\.\\d{1,3}){3}");
+                || isNumericIpLiteral(host);
+    }
+
+    private boolean isNumericIpLiteral(String host) {
+        // Reject decimal, octal-like, hexadecimal, and shortened IPv4 forms.
+        // Some URI consumers interpret these as IPv4 addresses rather than DNS names.
+        return host.matches("(?i)(?:0x[0-9a-f]+|[0-9]+)(?:\\.(?:0x[0-9a-f]+|[0-9]+)){0,3}");
     }
 
     private ResponseStatusException invalidDestination() {
