@@ -2,6 +2,7 @@ package com.apiforge.gateway;
 
 import org.junit.jupiter.api.Test;
 
+import java.net.Inet6Address;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
 
@@ -50,6 +51,29 @@ class PublicAddressDnsResolverTest {
         assertRejected("64:ff9b::a00:1");
         assertRejected("64:ff9b:1::a00:1");
         assertRejected("3fff::1");
+    }
+
+    @Test
+    void rejectsIpv4MappedIpv6AddressesRegardlessOfEmbeddedIpv4Value() throws Exception {
+        byte[] mappedPublicBytes = new byte[16];
+        mappedPublicBytes[10] = (byte) 0xff;
+        mappedPublicBytes[11] = (byte) 0xff;
+        mappedPublicBytes[12] = 8;
+        mappedPublicBytes[13] = 8;
+        mappedPublicBytes[14] = 8;
+        mappedPublicBytes[15] = 8;
+
+        byte[] mappedPrivateBytes = mappedPublicBytes.clone();
+        mappedPrivateBytes[12] = 10;
+        mappedPrivateBytes[13] = 0;
+        mappedPrivateBytes[14] = 0;
+        mappedPrivateBytes[15] = 1;
+
+        InetAddress mappedPublic = Inet6Address.getByAddress(null, mappedPublicBytes, -1);
+        InetAddress mappedPrivate = Inet6Address.getByAddress(null, mappedPrivateBytes, -1);
+
+        assertFalse(PublicAddressDnsResolver.isPublicUnicast(mappedPublic));
+        assertFalse(PublicAddressDnsResolver.isPublicUnicast(mappedPrivate));
     }
 
     @Test
