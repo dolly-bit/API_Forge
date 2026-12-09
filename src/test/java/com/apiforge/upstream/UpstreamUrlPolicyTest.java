@@ -43,6 +43,19 @@ class UpstreamUrlPolicyTest {
     }
 
     @Test
+    void rejectsAlternativeNumericIpv4LiteralFormsEvenWhenAllowlisted() {
+        UpstreamUrlPolicy numericHostsPolicy = new UpstreamUrlPolicy(
+                "2130706433,0177.0.0.1,127.1,0x7f000001,0x7f.0.0.1");
+
+        for (String host : new String[]{
+                "2130706433", "0177.0.0.1", "127.1", "0x7f000001", "0x7f.0.0.1"}) {
+            assertThrows(ResponseStatusException.class,
+                    () -> numericHostsPolicy.validateAndNormalize("https://" + host),
+                    host);
+        }
+    }
+
+    @Test
     void emptyAllowlistRejectsEveryDestination() {
         UpstreamUrlPolicy emptyPolicy = new UpstreamUrlPolicy("");
         assertThrows(ResponseStatusException.class,
