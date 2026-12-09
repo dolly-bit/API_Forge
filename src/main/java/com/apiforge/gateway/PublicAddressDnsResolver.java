@@ -81,14 +81,6 @@ public class PublicAddressDnsResolver implements DnsResolver {
         if (first == 0x20 && second == 0x02) return false; // 6to4
         if (first == 0x3f && second == 0xff && (b[2] & 0xf0) == 0x00) return false; // 3fff::/20
 
-        // 64:ff9b::/96 (well-known NAT64) and 64:ff9b:1::/48 (local-use NAT64).
-        if (first == 0x00 && second == 0x64
-                && (b[2] & 0xff) == 0xff && (b[3] & 0xff) == 0x9b) {
-            boolean localUse = (b[4] & 0xff) == 0x00 && (b[5] & 0xff) == 0x01;
-            boolean wellKnown = true;
-            for (int i = 4; i < 12; i++) wellKnown &= b[i] == 0;
-            if (localUse || wellKnown) return false;
-        }
         return true;
     }
 
