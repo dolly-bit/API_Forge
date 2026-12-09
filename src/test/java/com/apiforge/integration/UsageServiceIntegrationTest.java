@@ -219,8 +219,8 @@ class UsageServiceIntegrationTest {
             assertTrue(completedAtPresent);
 
             if (UsageEventState.COMPLETED.name().equals(state)) {
-                assertEquals(200, responseStatus);
-                assertEquals(25L, durationMs);
+                assertEquals(Integer.valueOf(200), responseStatus);
+                assertEquals(Long.valueOf(25L), durationMs);
             } else {
                 assertNull(responseStatus);
                 assertNull(durationMs);
