@@ -294,7 +294,7 @@ function AuthScreen({ mode, setMode, form, setForm, onSubmit, loading, notice }:
         <form className="form-stack" onSubmit={onSubmit}>
           {mode === 'register' && <Field label="Your name"><input required minLength={2} placeholder="Alex Morgan" value={form.displayName} onChange={e => setForm({ ...form, displayName: e.target.value })} /></Field>}
           <Field label="Email address"><input required type="email" autoComplete="email" placeholder="you@company.com" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} /></Field>
-          <Field label="Password"><input required type="password" minLength={8} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} placeholder="At least 8 characters" value={form.password} onChange={e => setForm({ ...form, password: e.target.value })} /></Field>
+          <Field label="Password"><input required type="password" minLength={mode === 'register' ? 12 : undefined} maxLength={72} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} placeholder={mode === 'register' ? '12–72 characters' : 'Enter your password'} value={form.password} onChange={e => setForm({ ...form, password: e.target.value })} /></Field>
           <button className="button button-primary button-full" disabled={loading}>{loading ? 'Please wait…' : mode === 'login' ? 'Sign in' : 'Create account'} <ArrowUpRight size={16} /></button>
         </form>
         <div className="auth-switch">{mode === 'login' ? "Don't have an account?" : 'Already have an account?'} <button onClick={() => setMode(mode === 'login' ? 'register' : 'login')}>{mode === 'login' ? 'Create one' : 'Sign in'}</button></div>
