@@ -9,7 +9,9 @@ import com.apiforge.route.ApiRoute;
 import com.apiforge.route.ApiRouteRepository;
 import com.apiforge.upstream.Upstream;
 import com.apiforge.upstream.UpstreamRepository;
+import com.apiforge.usage.PendingUsageEventReconciler;
 import com.apiforge.usage.QuotaReservation;
+import com.apiforge.usage.UsageEventState;
 import com.apiforge.usage.UsageService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -33,6 +35,7 @@ import java.util.concurrent.Future;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -62,6 +65,7 @@ class UsageServiceIntegrationTest {
     @Autowired ApiRouteRepository routes;
     @Autowired UsageService usage;
     @Autowired SubscriptionService subscriptions;
+    @Autowired PendingUsageEventReconciler reconciler;
 
     @Test
     void concurrentReservationsNeverExceedTheApplicationMonthlyQuota() throws Exception {
@@ -147,6 +151,85 @@ class UsageServiceIntegrationTest {
             executor.shutdownNow();
         }
     }
+    @Test
+    void concurrentCompletionAndReconciliationAllowOnlyOneTerminalTransition() throws Exception {
+        UUID ownerId = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO platform_users (id, email, display_name, password_hash, role, status)
+                VALUES (?, ?, ?, ?, 'USER', 'ACTIVE')
+                """, ownerId, ownerId + "@reconciliation-race.example.test",
+                "Reconciliation Race Test", "test-password-hash");
+
+        PlatformApplication application = applications.create(
+                ownerId, "Reconciliation race " + ownerId.toString().substring(0, 8), null);
+        UUID applicationId = application.getId();
+        ApiKey apiKey = apiKeys.save(new ApiKey(applicationId, "Race test key",
+                "af_live_test", UUID.randomUUID().toString().replace("-", "").repeat(2), null));
+        Upstream upstream = upstreams.save(new Upstream(
+                applicationId, "Orders", "https://api.example.com/v1"));
+        ApiRoute route = routes.save(new ApiRoute(
+                applicationId, upstream.getId(), "orders", "GET", "/orders"));
+
+        QuotaReservation reservation = usage.reserve(applicationId, apiKey.getId(),
+                route.getId(), "GET", "orders");
+        assertTrue(reservation.allowed());
+        UUID eventId = reservation.eventId();
+
+        jdbc.update("""
+                UPDATE usage_events
+                SET requested_at = CURRENT_TIMESTAMP - INTERVAL '10 minutes'
+                WHERE id = ?
+                """, eventId);
+
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch start = new CountDownLatch(1);
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+
+        try {
+            Future<?> completion = executor.submit(() -> {
+                ready.countDown();
+                start.await();
+                usage.finish(eventId, 200, 25, false);
+                return null;
+            });
+            Future<?> reconciliation = executor.submit(() -> {
+                ready.countDown();
+                start.await();
+                reconciler.reconcileStaleEvents();
+                return null;
+            });
+
+            ready.await();
+            start.countDown();
+            completion.get();
+            reconciliation.get();
+
+            String state = jdbc.queryForObject(
+                    "SELECT state FROM usage_events WHERE id = ?", String.class, eventId);
+            Integer responseStatus = jdbc.queryForObject(
+                    "SELECT response_status FROM usage_events WHERE id = ?", Integer.class, eventId);
+            Long durationMs = jdbc.queryForObject(
+                    "SELECT duration_ms FROM usage_events WHERE id = ?", Long.class, eventId);
+            Boolean completedAtPresent = jdbc.queryForObject(
+                    "SELECT completed_at IS NOT NULL FROM usage_events WHERE id = ?",
+                    Boolean.class, eventId);
+
+            assertTrue(state.equals(UsageEventState.COMPLETED.name())
+                    || state.equals(UsageEventState.UNKNOWN.name()));
+            assertTrue(completedAtPresent);
+
+            if (UsageEventState.COMPLETED.name().equals(state)) {
+                assertEquals(Integer.valueOf(200), responseStatus);
+                assertEquals(Long.valueOf(25L), durationMs);
+            } else {
+                assertNull(responseStatus);
+                assertNull(durationMs);
+            }
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+
     @Test
     void administrativePlanChangeUpdatesQuotaAndRejectsAnUnsafeDowngrade() {
         jdbc.update("UPDATE plans SET monthly_request_limit = 10 WHERE code = 'FREE'");

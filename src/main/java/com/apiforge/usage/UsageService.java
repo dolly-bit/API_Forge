@@ -103,10 +103,24 @@ public class UsageService {
 
     @Transactional
     public void finish(UUID eventId, int responseStatus, long durationMs, boolean interrupted) {
-        UsageEvent event = events.findById(eventId)
-                .orElseThrow(() -> new IllegalStateException("Usage event disappeared before completion"));
-        if (event.getState() == UsageEventState.PENDING) {
-            event.complete(responseStatus, durationMs, interrupted);
+        UsageEventState terminalState = interrupted
+                ? UsageEventState.INTERRUPTED
+                : UsageEventState.COMPLETED;
+
+        // Compete atomically with the reconciler: only one transition may move
+        // an event out of PENDING. A late gateway completion must not overwrite UNKNOWN.
+        int updated = jdbc.update("""
+                UPDATE usage_events
+                SET state = ?,
+                    response_status = ?,
+                    duration_ms = ?,
+                    completed_at = CURRENT_TIMESTAMP
+                WHERE id = ?
+                  AND state = 'PENDING'
+                """, terminalState.name(), responseStatus, Math.max(0, durationMs), eventId);
+
+        if (updated == 0 && !events.existsById(eventId)) {
+            throw new IllegalStateException("Usage event disappeared before completion");
         }
     }
 
