@@ -23,7 +23,7 @@ npm run dev
 
 Open http://localhost:5173. The dashboard defaults to Demo mode. Choose **My API server** on the login/signup screen or in Settings, and keep the API URL as `http://localhost:8080` for local development. Register or sign in against the live server.
 
-Spring Boot does not automatically load a plain `.env` file. The `CORS_ALLOWED_ORIGINS` value must be present in the environment of the running JVM. For a deployed frontend, set it to the exact HTTPS frontend origin; do not use wildcard CORS.
+Spring Boot does not automatically load a plain `.env` file. The `CORS_ALLOWED_ORIGINS` value must be present in the environment of the running JVM. For a deployed frontend, set `VITE_API_BASE_URL` at build time to the backend origin and set `CORS_ALLOWED_ORIGINS` on the backend to the exact HTTPS frontend origin; do not use wildcard CORS.
 
 ## Connected features
 
