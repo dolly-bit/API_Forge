@@ -1,7 +1,7 @@
 name: CI
 on:
   push:
-    branches: [main, development, 'feature/**']
+    branches: [main, development, 'feature/**', 'feat/**']
   pull_request:
     branches: [main, development]
 permissions:
@@ -27,12 +27,21 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
-      - name: Build and test
+      - name: Build and test backend
         run: mvn --batch-mode --no-transfer-progress verify
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Build frontend
-        working-directory: frontend
-        run: npm install --no-audit --no-fund && npm run build
+      - name: Install dashboard dependencies
+        working-directory: frontend/lovable-dashboard
+        run: npm install --no-audit --no-fund
+      - name: Lint dashboard
+        working-directory: frontend/lovable-dashboard
+        run: npm run lint
+      - name: Build dashboard
+        working-directory: frontend/lovable-dashboard
+        run: npm run build
+      - name: Test dashboard
+        working-directory: frontend/lovable-dashboard
+        run: npm test
