@@ -166,7 +166,7 @@ See `docs/` for architecture and milestone notes.
 
 The primary React 19 + TypeScript + TanStack Start console is available in [frontend/](frontend/), built from the Lovable dashboard under `frontend/lovable-dashboard/`. It connects to the existing Spring endpoints for authentication, applications, API keys, upstreams, routes, plans, subscriptions, usage, and activity. Each application also has a live gateway playground that sends requests using an API key entered for that request. The landing page's animated gateway preview is explicitly a simulation, not real traffic.
 
-See [frontend/README.md](frontend/README.md) for local setup and live API configuration. For cross-origin hosting, set `CORS_ALLOWED_ORIGINS` to the exact frontend origin; the backend does not enable wildcard CORS. Plan assignment remains administrator-only, and profile editing is not implemented.
+See [frontend/README.md](frontend/README.md) for local setup and live API configuration. For cross-origin hosting, set `VITE_API_BASE_URL` at frontend build time to the backend origin and `CORS_ALLOWED_ORIGINS` on the backend to the exact frontend origin; the backend does not enable wildcard CORS. Plan assignment remains administrator-only, and profile editing is not implemented.
 
 ## Production deployment template
 
