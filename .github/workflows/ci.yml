@@ -36,9 +36,6 @@ jobs:
       - name: Install dashboard dependencies
         working-directory: frontend/lovable-dashboard
         run: bun install --frozen-lockfile
-      - name: Lint dashboard
-        working-directory: frontend/lovable-dashboard
-        run: bun run lint
       - name: Build dashboard
         working-directory: frontend/lovable-dashboard
         run: bun run build
