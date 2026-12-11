@@ -6,20 +6,33 @@ async function req<T>(method: string, path: string, body?: unknown, auth = true)
   const headers: Record<string, string> = { Accept: "application/json" };
   if (body !== undefined) headers["Content-Type"] = "application/json";
   if (auth && s.token) headers["Authorization"] = `Bearer ${s.token}`;
+
   let res: Response;
   try {
     res = await fetch(s.baseUrl.replace(/\/$/, "") + path, {
-      method, headers, ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+      method,
+      headers,
+      ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
     });
   } catch {
     throw new ApiError(0, "Can't reach the API server. Check the URL and that CORS allows this site.");
   }
+
   if (res.status === 204) return undefined as T;
+
   const text = await res.text();
-  const data: unknown = text ? JSON.parse(text) : undefined;
+  let data: unknown;
+  if (text) {
+    try {
+      data = JSON.parse(text);
+    } catch {
+      data = { message: text.slice(0, 500) };
+    }
+  }
+
   if (!res.ok) {
     const d = (data ?? {}) as Record<string, unknown>;
-    const msg = (d["message"] ?? d["error"] ?? `Request failed (${res.status})`) as string;
+    const msg = d["message"] ?? d["detail"] ?? d["error"] ?? `Request failed (${res.status})`;
     throw new ApiError(res.status, String(msg));
   }
   return data as T;
@@ -43,7 +56,10 @@ export const httpClient: ApiForgeClient = {
   setRouteStatus: (a, u, r, status) => req("PATCH", `${A}/${a}/upstreams/${u}/routes/${r}/status`, { status }),
   listPlans: () => req("GET", "/api/v1/plans"),
   getSubscription: (a) => req("GET", `${A}/${a}/subscription`),
-  assignPlan: (a, planCode) => req("PUT", `/api/v1/admin/applications/${a}/subscription/plan`, { planCode }),
+  assignPlan: async (a, planCode) => {
+    await req("PUT", `/api/v1/admin/applications/${a}/subscription/plan`, { planCode });
+    return req("GET", `${A}/${a}/subscription`);
+  },
   getUsage: (a) => req("GET", `${A}/${a}/usage`),
   getUsageEvents: (a, p, s) => req("GET", `${A}/${a}/usage/events?page=${p}&size=${s}`),
 };
