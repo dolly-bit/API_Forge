@@ -1,15 +1,18 @@
 import { useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
 import { Input } from "@/components/ui/input";
 import { setSession, signOut, useSession, type Mode } from "@/lib/api";
 
 export function ConnectionPicker() {
   const s = useSession();
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const pick = (mode: Mode) => {
     if (mode !== s.mode) {
       signOut();
       queryClient.clear();
       setSession({ mode });
+      void navigate({ to: "/login" });
     }
   };
 
