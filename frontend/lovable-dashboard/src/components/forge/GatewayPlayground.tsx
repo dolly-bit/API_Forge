@@ -46,7 +46,7 @@ export function GatewayPlayground() {
     <div className="relative rounded-2xl border border-border bg-card/70 p-5 shadow-glow backdrop-blur-xl">
       <div className="mb-4 flex items-center justify-between">
         <div className="flex items-center gap-2 font-mono text-xs text-muted-foreground">
-          <span className="size-2 rounded-full bg-success" /> live gateway · try it
+          <span className="size-2 rounded-full bg-success" /> interactive simulation · demo only
         </div>
         <div className="font-mono text-xs text-muted-foreground">window resets in {resetIn}s</div>
       </div>
@@ -107,12 +107,12 @@ export function GatewayPlayground() {
               </motion.div>
             ))}
           </AnimatePresence>
-          {lines.length === 0 && <div className="text-muted-foreground/60">Press “Send request” — then spam it to hit the limit.</div>}
+          {lines.length === 0 && <div className="text-muted-foreground/60">Simulation only. No request is sent to your API server.</div>}
         </div>
       </div>
 
       <Button onClick={send} className="mt-4 w-full bg-forge text-primary-foreground hover:opacity-90">
-        <Send className="size-4" /> Send request
+        <Send className="size-4" /> Simulate request
       </Button>
     </div>
   );
