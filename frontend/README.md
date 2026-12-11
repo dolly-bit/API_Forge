@@ -1,6 +1,6 @@
 # APIForge Console
 
-The primary frontend is the Lovable-built React 19 + TypeScript + TanStack Start dashboard in `lovable-dashboard/`. The `frontend/package.json` scripts forward to that app, so the repository's existing frontend entry point now launches the new dashboard.
+The primary frontend is the Lovable-built React 19 + TypeScript + TanStack Start dashboard in `lovable-dashboard/`. The `frontend/package.json` scripts forward to that app, so the repository's existing frontend entry point now launches the new dashboard. Install Bun (the Lovable app's committed lockfile is `bun.lock`); the root scripts call Bun for install, dev, build, lint, and tests.
 
 ## Run locally
 
