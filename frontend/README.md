@@ -1,45 +1,58 @@
 # APIForge Console
 
-The APIForge web console is a React + TypeScript application for managing the APIForge Spring Boot platform.
-
-## Stack
-
-- React 19, TypeScript, Vite
-- Recharts for request activity visualization
-- Lucide icons
-- Custom responsive design system (DM Sans / Manrope / DM Mono)
+The primary frontend is the Lovable-built React 19 + TypeScript + TanStack Start dashboard in `lovable-dashboard/`. The `frontend/package.json` scripts forward to that app, so the repository's existing frontend entry point now launches the new dashboard.
 
 ## Run locally
 
-Start the APIForge backend and its PostgreSQL + Redis dependencies first. From the repository root:
+Start PostgreSQL and Redis, then start the Spring Boot API in one PowerShell terminal. Set CORS before launching the API:
+
+```powershell
+$env:CORS_ALLOWED_ORIGINS = "http://localhost:5173"
+mvn spring-boot:run
+```
+
+If you have not already set `JWT_SECRET` in that terminal, generate one before starting Spring Boot. The API's default local address is `http://localhost:8080`.
+
+In a second terminal:
 
 ```powershell
 cd frontend
-npm install
+npm run install:dashboard
 npm run dev
 ```
 
-Open http://localhost:5173. The Vite development server proxies `/api`, `/gateway`, and `/actuator` requests to `http://localhost:8080`.
+Open http://localhost:5173. The dashboard defaults to Demo mode. Choose **My API server** on the login/signup screen or in Settings, and keep the API URL as `http://localhost:8080` for local development. Register or sign in against the live server.
 
-For a separately hosted API, configure `VITE_API_BASE_URL` to the backend origin at build time. The backend must set `CORS_ALLOWED_ORIGINS` to the exact frontend origin (for example, the deployed Vercel URL). Do not use a wildcard origin.
+Spring Boot does not automatically load a plain `.env` file. The `CORS_ALLOWED_ORIGINS` value must be present in the environment of the running JVM. For a deployed frontend, set it to the exact HTTPS frontend origin; do not use wildcard CORS.
 
-## Implemented screens
+## Connected features
 
-- JWT registration and login
-- Application creation and selection
-- One-time API key generation and key revocation
+In Live mode, the dashboard uses the Spring API for:
+
+- Registration, login, and current-user details
+- Application creation and listing
+- API-key creation, listing, and revocation
 - Upstream and route creation, listing, and enable/disable controls
-- Monthly quota and recent usage-event visibility
-- API playground that sends real requests through `/gateway/{routeKey}/...` and displays rate-limit / quota response headers
+- Active plans, subscription details, quota usage, and paginated usage events
+- A per-application gateway playground that sends real requests to `/gateway/{routeKey}/...` using an API key entered for that request
 
-## Data and demo limitations
+The gateway playground does not save the API key. The landing page's animated request demo is intentionally a simulation and does not generate backend traffic.
 
-The console does not fabricate analytics. The dashboard charts and request log are derived from the latest 50 usage events returned by the current backend pagination endpoint; they are not a complete historical analytics query. The API playground requires a real active API key, an active route, and an upstream hostname permitted by the backend allowlist.
+## Important backend constraints
 
-The access token is stored in browser local storage for this portfolio demo. Do not use this approach as a blanket recommendation for high-risk production browser applications; evaluate an HttpOnly, Secure, SameSite cookie/BFF design for production use. API keys entered into the playground are held in component state and are not persisted by the console.
+- New registrations receive the `USER` role. Plan assignment is an administrator-only endpoint; the UI exposes assignment controls only to an `ADMIN`.
+- The Settings screen currently reads account details and lets you configure the API connection. Profile/password editing is not implemented by the backend.
+- Usage charts are derived from the latest 100 usage events currently fetched by the dashboard, not from a full historical analytics aggregation.
+- Upstream URLs must use HTTPS and their hostnames must be included in the backend's `GATEWAY_ALLOWED_HOSTS` allowlist.
 
-## Build
+## Build and checks
+
+From `frontend/`:
 
 ```powershell
+npm run lint
 npm run build
+npm test
 ```
+
+The dashboard stores the JWT access token in browser local storage for this portfolio implementation. Evaluate an HttpOnly, Secure, SameSite cookie/BFF design before using this as a high-risk production authentication architecture.
