@@ -157,7 +157,7 @@ New users receive the `USER` role. Administrative role assignment is an operatio
 5. Plans, monthly quotas, and durable usage events — complete
 6. Usage analytics and operational visibility — implemented on `development`; local verification recorded in [Phase 6](docs/phase-6.md)
 7. Security, reliability, and performance hardening — JWT fallback removal and authentication rate limiting implemented; remaining findings and limitations tracked in [Phase 7](docs/phase-7.md)
-8. Frontend console and portfolio delivery — initial React console implemented on `feature/apiforge-modern-frontend`; deployment and end-to-end verification remain planned
+8. Frontend console and portfolio delivery — Lovable dashboard added in PR #12; live gateway playground, backend connection guidance, and frontend CI verification are being integrated
 
 See `docs/` for architecture and milestone notes.
 
