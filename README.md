@@ -44,7 +44,7 @@ Run tests and verification:
 mvn --batch-mode verify
 ```
 
-Spring Boot does not automatically load a plain `.env` file. Docker Compose reads it automatically; for a locally launched JVM, export the variables in your shell or configure them in the IDE.
+Spring Boot does not automatically load a plain `.env` file. Docker Compose reads it automatically; for a locally launched JVM, export the variables in your shell or configure them in the IDE. For the local dashboard, also set `$env:CORS_ALLOWED_ORIGINS = "http://localhost:5173"` in the same PowerShell terminal before starting the API.
 
 ## Authentication API
 
@@ -157,16 +157,16 @@ New users receive the `USER` role. Administrative role assignment is an operatio
 5. Plans, monthly quotas, and durable usage events — complete
 6. Usage analytics and operational visibility — implemented on `development`; local verification recorded in [Phase 6](docs/phase-6.md)
 7. Security, reliability, and performance hardening — JWT fallback removal and authentication rate limiting implemented; remaining findings and limitations tracked in [Phase 7](docs/phase-7.md)
-8. Frontend console and portfolio delivery — initial React console implemented on `feature/apiforge-modern-frontend`; deployment and end-to-end verification remain planned
+8. Frontend console and portfolio delivery — Lovable dashboard added in PR #12; live gateway playground, backend connection guidance, and frontend CI verification are being integrated
 
 See `docs/` for architecture and milestone notes.
 
 
 ## Web console
 
-An initial React 19 + TypeScript + Vite developer console is available in [frontend/](frontend/). It includes JWT registration/login, application management, API-key lifecycle, upstream and route management, quota/usage visibility, and a real gateway API playground. The frontend uses the existing backend endpoints and does not generate fake request analytics.
+The primary React 19 + TypeScript + TanStack Start console is available in [frontend/](frontend/), built from the Lovable dashboard under `frontend/lovable-dashboard/`. It connects to the existing Spring endpoints for authentication, applications, API keys, upstreams, routes, plans, subscriptions, usage, and activity. Each application also has a live gateway playground that sends requests using an API key entered for that request. The landing page's animated gateway preview is explicitly a simulation, not real traffic.
 
-See [frontend/README.md](frontend/README.md) for local setup, configuration, and demo limitations. For cross-origin hosting, set `CORS_ALLOWED_ORIGINS` to the exact frontend origin; the backend does not enable wildcard CORS.
+See [frontend/README.md](frontend/README.md) for local setup and live API configuration. For cross-origin hosting, set `VITE_API_BASE_URL` at frontend build time to the backend origin and `CORS_ALLOWED_ORIGINS` on the backend to the exact frontend origin; the backend does not enable wildcard CORS. Plan assignment remains administrator-only, and profile editing is not implemented.
 
 ## Production deployment template
 

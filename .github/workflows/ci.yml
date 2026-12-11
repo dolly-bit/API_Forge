@@ -27,12 +27,18 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
-      - name: Build and test
+      - name: Build and test backend
         run: mvn --batch-mode --no-transfer-progress verify
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
         with:
-          node-version: '22'
-      - name: Build frontend
-        working-directory: frontend
-        run: npm install --no-audit --no-fund && npm run build
+          bun-version: latest
+      - name: Install dashboard dependencies
+        working-directory: frontend/lovable-dashboard
+        run: bun install --frozen-lockfile
+      - name: Build dashboard
+        working-directory: frontend/lovable-dashboard
+        run: bun run build
+      - name: Test dashboard
+        working-directory: frontend/lovable-dashboard
+        run: bun run test

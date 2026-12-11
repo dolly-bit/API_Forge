@@ -1,24 +1,14 @@
 {
-  "name": "apiforge-console",
+  "name": "apiforge-frontend",
   "private": true,
-  "version": "1.0.0",
+  "version": "2.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite --host 0.0.0.0",
-    "build": "tsc -b && vite build",
-    "preview": "vite preview --host 0.0.0.0"
-  },
-  "dependencies": {
-    "lucide-react": "^0.468.0",
-    "react": "^19.0.0",
-    "react-dom": "^19.0.0",
-    "recharts": "^2.15.0"
-  },
-  "devDependencies": {
-    "@types/react": "^19.0.0",
-    "@types/react-dom": "^19.0.0",
-    "@vitejs/plugin-react": "^4.3.4",
-    "typescript": "~5.7.2",
-    "vite": "^6.0.5"
+    "install:dashboard": "cd lovable-dashboard && bun install",
+    "dev": "cd lovable-dashboard && bun run dev",
+    "build": "cd lovable-dashboard && bun run build",
+    "preview": "cd lovable-dashboard && bun run preview",
+    "lint": "cd lovable-dashboard && bun run lint",
+    "test": "cd lovable-dashboard && bun run test"
   }
 }
