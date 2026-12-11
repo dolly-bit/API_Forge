@@ -5,7 +5,8 @@ export type Mode = "demo" | "live";
 export interface Session { mode: Mode; baseUrl: string; token: string | null; user: User | null; expiresAt: number | null }
 
 const KEY = "apiforge.session";
-const DEFAULT: Session = { mode: "demo", baseUrl: "http://localhost:8080", token: null, user: null, expiresAt: null };
+const DEFAULT_API_URL = import.meta.env.VITE_API_BASE_URL?.trim() || "http://localhost:8080";
+const DEFAULT: Session = { mode: "demo", baseUrl: DEFAULT_API_URL, token: null, user: null, expiresAt: null };
 let state: Session = DEFAULT;
 let loaded = false;
 const listeners = new Set<() => void>();
