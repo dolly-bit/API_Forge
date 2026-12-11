@@ -10,9 +10,10 @@ import { KeysPanel } from "@/components/forge/app/KeysPanel";
 import { RoutingPanel } from "@/components/forge/app/RoutingPanel";
 import { ActivityPanel } from "@/components/forge/app/ActivityPanel";
 import { PlanPanel } from "@/components/forge/app/PlanPanel";
+import { GatewayRequestPanel } from "@/components/forge/app/GatewayRequestPanel";
 import { q } from "@/lib/api/queries";
 
-const TABS = ["usage", "keys", "routing", "activity", "plan"] as const;
+const TABS = ["usage", "keys", "routing", "playground", "activity", "plan"] as const;
 
 export const Route = createFileRoute("/dashboard/apps/$appId")({
   validateSearch: z.object({ tab: z.string().optional() }),
@@ -49,6 +50,7 @@ function AppPage() {
         <TabsContent value="usage" className="mt-6"><UsagePanel appId={appId} /></TabsContent>
         <TabsContent value="keys" className="mt-6"><KeysPanel appId={appId} /></TabsContent>
         <TabsContent value="routing" className="mt-6"><RoutingPanel appId={appId} /></TabsContent>
+        <TabsContent value="playground" className="mt-6"><GatewayRequestPanel /></TabsContent>
         <TabsContent value="activity" className="mt-6"><ActivityPanel appId={appId} /></TabsContent>
         <TabsContent value="plan" className="mt-6"><PlanPanel appId={appId} /></TabsContent>
       </Tabs>
