@@ -50,9 +50,8 @@ The gateway playground does not save the API key. The landing page's animated re
 From `frontend/`:
 
 ```powershell
-npm run lint
 npm run build
 npm test
 ```
 
-The dashboard stores the JWT access token in browser local storage for this portfolio implementation. Evaluate an HttpOnly, Secure, SameSite cookie/BFF design before using this as a high-risk production authentication architecture.
+The exported Lovable source currently has repository-wide Prettier formatting violations, so lint is not a CI gate yet. Build and test are the enforced frontend checks. The dashboard stores the JWT access token in browser local storage for this portfolio implementation. Evaluate an HttpOnly, Secure, SameSite cookie/BFF design before using this as a high-risk production authentication architecture.
