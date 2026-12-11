@@ -1,29 +1,23 @@
-# Welcome to your Lovable project
+# APIForge Lovable dashboard
 
-This project was built with [Lovable](https://lovable.dev).
-
-## Build with Lovable
-
-Open your project in the [Lovable editor](https://lovable.dev) and keep building.
-
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: connect the project to GitHub and every change made in Lovable is committed straight to your repository.
-- **Full ownership**: this code is yours. Push to your repository and your changes sync back into Lovable, ready for your next prompt.
+This is the primary APIForge React + TanStack Start frontend. The repository-level frontend scripts in `../package.json` forward to this app.
 
 ## Development
 
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
+Prerequisites: Node.js 22+ and Bun. From the repository root:
 
-```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
+```powershell
+cd frontend
+npm run install:dashboard
 npm run dev
 ```
 
-## Built with
+Open http://localhost:5173. For local Spring Boot development, set `CORS_ALLOWED_ORIGINS=http://localhost:5173` in the backend process and select **My API server** in the connection picker.
 
-- TanStack Start
-- TypeScript
-- React
-- Tailwind CSS
+For a deployed frontend, set `VITE_API_BASE_URL` at build time to the backend origin. Set `CORS_ALLOWED_ORIGINS` on the backend to the exact frontend origin.
+
+## Features
+
+The live dashboard connects to Spring Boot for authentication, applications, API keys, upstreams, routes, plans, subscriptions, usage, activity, and gateway requests. The landing-page request animation is a simulation; the application-level playground sends real requests with a user-entered API key.
+
+See [../README.md](../README.md) for the backend limitations and complete local setup.
