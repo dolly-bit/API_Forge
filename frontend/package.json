@@ -4,11 +4,11 @@
   "version": "2.0.0",
   "type": "module",
   "scripts": {
-    "install:dashboard": "npm --prefix lovable-dashboard install --no-audit --no-fund",
-    "dev": "npm --prefix lovable-dashboard run dev",
-    "build": "npm --prefix lovable-dashboard run build",
-    "preview": "npm --prefix lovable-dashboard run preview",
-    "lint": "npm --prefix lovable-dashboard run lint",
-    "test": "npm --prefix lovable-dashboard run test"
+    "install:dashboard": "cd lovable-dashboard && bun install",
+    "dev": "cd lovable-dashboard && bun run dev",
+    "build": "cd lovable-dashboard && bun run build",
+    "preview": "cd lovable-dashboard && bun run preview",
+    "lint": "cd lovable-dashboard && bun run lint",
+    "test": "cd lovable-dashboard && bun run test"
   }
 }
