@@ -84,59 +84,6 @@ const usageFor = (db: Db, appId: string) => {
   const consumed = db.events.filter((e) => e.appId === appId && Date.parse(e.requestedAt) >= startMs).length;
   return { consumed, limit, remaining: Math.max(0, limit - consumed), periodStart: start, resetsOn: reset };
 
-  async getAnalyticsSummary(appId, from, to): Promise<AnalyticsSummary> {
-    const db = read(); ownedApp(db, appId);
-    const rows = db.events.filter((e) => e.appId === appId && e.requestedAt >= from && e.requestedAt < to);
-    const successfulRequests = rows.filter((e) => e.responseStatus !== null && e.responseStatus >= 200 && e.responseStatus < 400).length;
-    const failedRequests = rows.filter((e) => e.responseStatus !== null && e.responseStatus >= 400).length;
-    const classified = successfulRequests + failedRequests;
-    return wait({ totalRequests: rows.length, successfulRequests, failedRequests,
-      interruptedRequests: rows.filter((e) => e.state === "INTERRUPTED").length,
-      pendingRequests: rows.filter((e) => e.state === "PENDING").length,
-      unclassifiedRequests: rows.filter((e) => e.responseStatus !== null && e.responseStatus < 200).length,
-      successRatePercent: classified ? successfulRequests / classified * 100 : 0,
-      errorRatePercent: classified ? failedRequests / classified * 100 : 0, from, to });
-  },
-  async getAnalyticsLatency(appId, from, to): Promise<AnalyticsLatency> {
-    const db = read(); ownedApp(db, appId);
-    const values = db.events.filter((e) => e.appId === appId && e.requestedAt >= from && e.requestedAt < to && e.durationMs !== null)
-      .map((e) => e.durationMs as number).sort((a, b) => a - b);
-    const percentile = (p: number) => values.length ? values[Math.min(values.length - 1, Math.ceil(p * values.length) - 1)]! : null;
-    return wait({ sampleCount: values.length, averageMs: values.length ? values.reduce((a, b) => a + b, 0) / values.length : null,
-      p50Ms: percentile(0.5), p95Ms: percentile(0.95), p99Ms: percentile(0.99), from, to });
-  },
-  async getAnalyticsRoutes(appId, from, to): Promise<AnalyticsRoute[]> {
-    const db = read(); ownedApp(db, appId);
-    const rows = db.events.filter((e) => e.appId === appId && e.requestedAt >= from && e.requestedAt < to);
-    const grouped = new Map<string, UsageEvent[]>();
-    rows.forEach((e) => { const key = e.routeId + ":" + e.method; grouped.set(key, [...(grouped.get(key) ?? []), e]); });
-    return wait([...grouped.values()].map((items) => {
-      const measured = items.filter((e) => e.durationMs !== null).map((e) => e.durationMs as number).sort((a,b)=>a-b);
-      const first = items[0]!;
-      return { routeId: first.routeId, routeKey: first.routeKey, method: first.method, requestCount: items.length,
-        successfulRequests: items.filter((e) => e.responseStatus !== null && e.responseStatus < 400).length,
-        failedRequests: items.filter((e) => e.responseStatus !== null && e.responseStatus >= 400).length,
-        interruptedRequests: items.filter((e) => e.state === "INTERRUPTED").length,
-        averageMs: measured.length ? measured.reduce((a,b)=>a+b,0)/measured.length : null,
-        p95Ms: measured.length ? measured[Math.min(measured.length-1, Math.ceil(measured.length*0.95)-1)]! : null };
-    }));
-  },
-  async getAnalyticsTimeseries(appId, from, to, granularity): Promise<AnalyticsTimeBucket[]> {
-    const db = read(); ownedApp(db, appId);
-    const unit = granularity === "hour" ? 3600000 : 86400000;
-    const buckets = new Map<number, UsageEvent[]>();
-    db.events.filter((e) => e.appId === appId && e.requestedAt >= from && e.requestedAt < to).forEach((e) => {
-      const start = Math.floor(Date.parse(e.requestedAt) / unit) * unit;
-      buckets.set(start, [...(buckets.get(start) ?? []), e]);
-    });
-    return wait([...buckets.entries()].sort((a,b)=>a[0]-b[0]).map(([start, rows]) => ({
-      bucketStart: new Date(start).toISOString(), totalRequests: rows.length,
-      successfulRequests: rows.filter((e)=>e.responseStatus !== null && e.responseStatus >= 200 && e.responseStatus < 400).length,
-      failedRequests: rows.filter((e)=>e.responseStatus !== null && e.responseStatus >= 400).length,
-      interruptedRequests: rows.filter((e)=>e.state === "INTERRUPTED").length,
-      pendingRequests: rows.filter((e)=>e.state === "PENDING").length,
-    })));
-  },
 
 };
 
@@ -233,4 +180,58 @@ export const demoClient: ApiForgeClient = {
     const all = db.events.filter((e) => e.appId === appId);
     return wait({ content: all.slice(page * size, page * size + size), page, size, totalElements: all.length, totalPages: Math.ceil(all.length / size) });
   },
+  async getAnalyticsSummary(appId, from, to): Promise<AnalyticsSummary> {
+    const db = read(); ownedApp(db, appId);
+    const rows = db.events.filter((e) => e.appId === appId && e.requestedAt >= from && e.requestedAt < to);
+    const successfulRequests = rows.filter((e) => e.responseStatus !== null && e.responseStatus >= 200 && e.responseStatus < 400).length;
+    const failedRequests = rows.filter((e) => e.responseStatus !== null && e.responseStatus >= 400).length;
+    const classified = successfulRequests + failedRequests;
+    return wait({ totalRequests: rows.length, successfulRequests, failedRequests,
+      interruptedRequests: rows.filter((e) => e.state === "INTERRUPTED").length,
+      pendingRequests: rows.filter((e) => e.state === "PENDING").length,
+      unclassifiedRequests: rows.filter((e) => e.responseStatus !== null && e.responseStatus < 200).length,
+      successRatePercent: classified ? successfulRequests / classified * 100 : 0,
+      errorRatePercent: classified ? failedRequests / classified * 100 : 0, from, to });
+  },
+  async getAnalyticsLatency(appId, from, to): Promise<AnalyticsLatency> {
+    const db = read(); ownedApp(db, appId);
+    const values = db.events.filter((e) => e.appId === appId && e.requestedAt >= from && e.requestedAt < to && e.durationMs !== null)
+      .map((e) => e.durationMs as number).sort((a, b) => a - b);
+    const percentile = (p: number) => values.length ? values[Math.min(values.length - 1, Math.ceil(p * values.length) - 1)]! : null;
+    return wait({ sampleCount: values.length, averageMs: values.length ? values.reduce((a, b) => a + b, 0) / values.length : null,
+      p50Ms: percentile(0.5), p95Ms: percentile(0.95), p99Ms: percentile(0.99), from, to });
+  },
+  async getAnalyticsRoutes(appId, from, to): Promise<AnalyticsRoute[]> {
+    const db = read(); ownedApp(db, appId);
+    const rows = db.events.filter((e) => e.appId === appId && e.requestedAt >= from && e.requestedAt < to);
+    const grouped = new Map<string, UsageEvent[]>();
+    rows.forEach((e) => { const key = e.routeId + ":" + e.method; grouped.set(key, [...(grouped.get(key) ?? []), e]); });
+    return wait([...grouped.values()].map((items) => {
+      const measured = items.filter((e) => e.durationMs !== null).map((e) => e.durationMs as number).sort((a,b)=>a-b);
+      const first = items[0]!;
+      return { routeId: first.routeId, routeKey: first.routeKey, method: first.method, requestCount: items.length,
+        successfulRequests: items.filter((e) => e.responseStatus !== null && e.responseStatus < 400).length,
+        failedRequests: items.filter((e) => e.responseStatus !== null && e.responseStatus >= 400).length,
+        interruptedRequests: items.filter((e) => e.state === "INTERRUPTED").length,
+        averageMs: measured.length ? measured.reduce((a,b)=>a+b,0)/measured.length : null,
+        p95Ms: measured.length ? measured[Math.min(measured.length-1, Math.ceil(measured.length*0.95)-1)]! : null };
+    }));
+  },
+  async getAnalyticsTimeseries(appId, from, to, granularity): Promise<AnalyticsTimeBucket[]> {
+    const db = read(); ownedApp(db, appId);
+    const unit = granularity === "hour" ? 3600000 : 86400000;
+    const buckets = new Map<number, UsageEvent[]>();
+    db.events.filter((e) => e.appId === appId && e.requestedAt >= from && e.requestedAt < to).forEach((e) => {
+      const start = Math.floor(Date.parse(e.requestedAt) / unit) * unit;
+      buckets.set(start, [...(buckets.get(start) ?? []), e]);
+    });
+    return wait([...buckets.entries()].sort((a,b)=>a[0]-b[0]).map(([start, rows]) => ({
+      bucketStart: new Date(start).toISOString(), totalRequests: rows.length,
+      successfulRequests: rows.filter((e)=>e.responseStatus !== null && e.responseStatus >= 200 && e.responseStatus < 400).length,
+      failedRequests: rows.filter((e)=>e.responseStatus !== null && e.responseStatus >= 400).length,
+      interruptedRequests: rows.filter((e)=>e.state === "INTERRUPTED").length,
+      pendingRequests: rows.filter((e)=>e.state === "PENDING").length,
+    })));
+  },
+
 };
