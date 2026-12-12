@@ -2,7 +2,7 @@ spring:
   application:
     name: apiforge
   datasource:
-    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:apiforge}
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:apiforge}?sslmode=${DB_SSL_MODE:prefer}
     username: ${DB_USERNAME:apiforge}
     password: ${DB_PASSWORD:local_dev_password}
     hikari:
