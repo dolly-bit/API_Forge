@@ -2,28 +2,52 @@ import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { motion } from "motion/react";
+import type { UsageEvent } from "@/lib/api";
 import { StatCard, fmt } from "../ui";
 import { q } from "@/lib/api/queries";
+
+export interface UsageMetrics {
+  series: { day: string; ok: number; err: number }[];
+  errorRate: number;
+  averageLatencyMs: number;
+  completedCount: number;
+}
+
+/** Calculate traffic metrics from finalized gateway events only. */
+export function deriveUsageMetrics(events: UsageEvent[]): UsageMetrics {
+  const by = new Map<string, { day: string; ok: number; err: number }>();
+  const completed = events.filter((event) => event.responseStatus !== null);
+  const measured = completed.filter((event) => event.durationMs !== null);
+
+  for (const event of completed) {
+    const day = event.requestedAt.slice(5, 10);
+    const row = by.get(day) ?? { day, ok: 0, err: 0 };
+    if (event.responseStatus! < 400) row.ok++;
+    else row.err++;
+    by.set(day, row);
+  }
+
+  return {
+    series: [...by.values()].reverse(),
+    errorRate: completed.length
+      ? (completed.filter((event) => event.responseStatus! >= 400).length / completed.length) * 100
+      : 0,
+    averageLatencyMs: measured.length
+      ? measured.reduce((total, event) => total + event.durationMs!, 0) / measured.length
+      : 0,
+    completedCount: completed.length,
+  };
+}
 
 export function UsagePanel({ appId }: { appId: string }) {
   const usage = useQuery(q.usage(appId));
   const events = useQuery(q.events(appId, 0, 100));
   const u = usage.data;
   const pct = u && u.limit ? Math.min(100, (u.consumed / u.limit) * 100) : 0;
-
-  const series = useMemo(() => {
-    const by = new Map<string, { day: string; ok: number; err: number }>();
-    for (const e of events.data?.content ?? []) {
-      const day = e.requestedAt.slice(5, 10);
-      const row = by.get(day) ?? { day, ok: 0, err: 0 };
-      if ((e.responseStatus ?? 0) < 400) row.ok++; else row.err++;
-      by.set(day, row);
-    }
-    return [...by.values()].reverse();
-  }, [events.data]);
-  const evs = events.data?.content ?? [];
-  const errRate = evs.length ? (evs.filter((e) => (e.responseStatus ?? 0) >= 400).length / evs.length) * 100 : 0;
-  const avgMs = evs.length ? evs.reduce((n, e) => n + (e.durationMs ?? 0), 0) / evs.length : 0;
+  const metrics = useMemo(
+    () => deriveUsageMetrics(events.data?.content ?? []),
+    [events.data],
+  );
   const R = 54, C = 2 * Math.PI * R;
 
   return (
@@ -41,15 +65,15 @@ export function UsagePanel({ appId }: { appId: string }) {
         <div className="grid gap-4 sm:grid-cols-2">
           <StatCard label="Consumed" value={u ? fmt(u.consumed) : "…"} hint={`since ${u?.periodStart ?? "…"}`} />
           <StatCard label="Remaining" value={u ? fmt(u.remaining) : "…"} hint={`of ${u ? fmt(u.limit) : "…"}`} />
-          <StatCard label="Error rate" value={`${errRate.toFixed(1)}%`} hint="last 100 requests" />
-          <StatCard label="Avg latency" value={`${Math.round(avgMs)}ms`} hint="last 100 requests" />
+          <StatCard label="Error rate" value={`${metrics.errorRate.toFixed(1)}%`} hint={`${metrics.completedCount} completed requests in last 100 events`} />
+          <StatCard label="Avg latency" value={`${Math.round(metrics.averageLatencyMs)}ms`} hint="completed requests with latency data" />
         </div>
       </div>
       <div className="rounded-2xl border border-border bg-card p-5">
-        <div className="mb-4 text-sm font-medium">Recent traffic <span className="text-muted-foreground">(last 100 requests)</span></div>
+        <div className="mb-4 text-sm font-medium">Recent traffic <span className="text-muted-foreground">(last 100 events; pending events excluded)</span></div>
         <div className="h-64">
           <ResponsiveContainer>
-            <AreaChart data={series}>
+            <AreaChart data={metrics.series}>
               <defs>
                 <linearGradient id="gOk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="var(--chart-1)" stopOpacity={0.5} /><stop offset="1" stopColor="var(--chart-1)" stopOpacity={0} /></linearGradient>
               </defs>
