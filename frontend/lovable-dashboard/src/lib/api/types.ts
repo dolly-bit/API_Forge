@@ -11,6 +11,10 @@ export interface Subscription { id: string; applicationId: string; planCode: str
 export interface UsageSummary { consumed: number; limit: number; remaining: number; periodStart: string; resetsOn: string }
 export interface UsageEvent { id: string; apiKeyId: string; routeId: string; method: string; routeKey: string; requestedAt: string; state: string; responseStatus: number | null; durationMs: number | null; completedAt: string | null }
 export interface UsageEventsPage { content: UsageEvent[]; page: number; size: number; totalElements: number; totalPages: number }
+export interface AnalyticsSummary { totalRequests: number; successfulRequests: number; failedRequests: number; interruptedRequests: number; pendingRequests: number; unclassifiedRequests: number; successRatePercent: number; errorRatePercent: number; from: string; to: string }
+export interface AnalyticsLatency { sampleCount: number; averageMs: number | null; p50Ms: number | null; p95Ms: number | null; p99Ms: number | null; from: string; to: string }
+export interface AnalyticsRoute { routeId: string; routeKey: string; method: string; requestCount: number; successfulRequests: number; failedRequests: number; interruptedRequests: number; averageMs: number | null; p95Ms: number | null }
+export interface AnalyticsTimeBucket { bucketStart: string; totalRequests: number; successfulRequests: number; failedRequests: number; interruptedRequests: number; pendingRequests: number }
 
 export interface ApiForgeClient {
   register(body: { email: string; displayName: string; password: string }): Promise<AuthResponse>;
@@ -32,6 +36,10 @@ export interface ApiForgeClient {
   assignPlan(appId: string, planCode: string): Promise<Subscription>;
   getUsage(appId: string): Promise<UsageSummary>;
   getUsageEvents(appId: string, page: number, size: number): Promise<UsageEventsPage>;
+  getAnalyticsSummary(appId: string, from: string, to: string): Promise<AnalyticsSummary>;
+  getAnalyticsLatency(appId: string, from: string, to: string): Promise<AnalyticsLatency>;
+  getAnalyticsRoutes(appId: string, from: string, to: string): Promise<AnalyticsRoute[]>;
+  getAnalyticsTimeseries(appId: string, from: string, to: string, granularity: "hour" | "day"): Promise<AnalyticsTimeBucket[]>;
 }
 
 export class ApiError extends Error {
