@@ -12,10 +12,16 @@ services:
     envVars:
       - key: SERVER_PORT
         value: "10000"
+      # Set DB_HOST to Neon's pooled hostname (the hostname containing "-pooler").
       - key: DB_HOST
         sync: false
       - key: DB_PORT
         value: "5432"
+      - key: DB_SSL_MODE
+        value: require
+      # Set FLYWAY_DB_HOST to Neon's direct/unpooled hostname.
+      - key: FLYWAY_DB_HOST
+        sync: false
       - key: DB_NAME
         sync: false
       - key: DB_USERNAME
