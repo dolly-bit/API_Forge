@@ -2,7 +2,9 @@ spring:
   application:
     name: apiforge
   datasource:
-    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:apiforge}
+    # DB_HOST can be Neon's pooled endpoint in hosted environments.
+    # Local development continues to use the Docker PostgreSQL hostname/port.
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:apiforge}?sslmode=${DB_SSL_MODE:prefer}
     username: ${DB_USERNAME:apiforge}
     password: ${DB_PASSWORD:local_dev_password}
     hikari:
@@ -19,6 +21,11 @@ spring:
   flyway:
     enabled: true
     locations: classpath:db/migration
+    # Use Neon's direct (unpooled) endpoint for schema migrations.
+    # If FLYWAY_DB_HOST is unset, local development reuses DB_HOST.
+    url: jdbc:postgresql://${FLYWAY_DB_HOST:${DB_HOST:localhost}}:${DB_PORT:5432}/${DB_NAME:apiforge}?sslmode=${DB_SSL_MODE:prefer}
+    user: ${DB_USERNAME:apiforge}
+    password: ${DB_PASSWORD:local_dev_password}
   data:
     redis:
       host: ${REDIS_HOST:localhost}
