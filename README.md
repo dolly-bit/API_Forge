@@ -155,9 +155,9 @@ New users receive the `USER` role. Administrative role assignment is an operatio
 3. Safe upstream routing and gateway behavior — merged
 4. Atomic distributed rate limiting with Redis — complete and merged
 5. Plans, monthly quotas, and durable usage events — complete
-6. Usage analytics and operational visibility — implemented on `development`; local verification recorded in [Phase 6](docs/phase-6.md)
-7. Security, reliability, and performance hardening — JWT fallback removal and authentication rate limiting implemented; remaining findings and limitations tracked in [Phase 7](docs/phase-7.md)
-8. Frontend console and portfolio delivery — Lovable dashboard added in PR #12; live gateway playground, backend connection guidance, and frontend CI verification are being integrated
+6. Usage analytics and operational visibility — backend endpoints and dashboard integration implemented; analytics use a rolling 30-day UTC window, with route and latency breakdowns. See [Phase 6](docs/phase-6.md).
+7. Security, reliability, and performance hardening — JWT fallback removal, authentication throttling, DNS filtering, redirect protection, and abandoned-event reconciliation implemented. External egress controls, deployment verification, and measured load testing remain release gates. See [Phase 7](docs/phase-7.md).
+8. Frontend console and portfolio delivery — Lovable dashboard, live gateway playground, application feature navigation, usage analytics, and CI build/test coverage implemented. Browser end-to-end validation and production hosting remain release tasks.
 
 See `docs/` for architecture and milestone notes.
 
