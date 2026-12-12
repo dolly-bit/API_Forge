@@ -62,4 +62,8 @@ export const httpClient: ApiForgeClient = {
   },
   getUsage: (a) => req("GET", `${A}/${a}/usage`),
   getUsageEvents: (a, p, s) => req("GET", `${A}/${a}/usage/events?page=${p}&size=${s}`),
+  getAnalyticsSummary: (a, from, to) => req("GET", `${A}/${a}/analytics/summary?${new URLSearchParams({ from, to })}`),
+  getAnalyticsLatency: (a, from, to) => req("GET", `${A}/${a}/analytics/latency?${new URLSearchParams({ from, to })}`),
+  getAnalyticsRoutes: (a, from, to) => req("GET", `${A}/${a}/analytics/routes?${new URLSearchParams({ from, to })}`),
+  getAnalyticsTimeseries: (a, from, to, granularity) => req("GET", `${A}/${a}/analytics/timeseries?${new URLSearchParams({ from, to, granularity })}`),
 };

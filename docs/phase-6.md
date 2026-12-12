@@ -49,3 +49,15 @@ Aggregations execute in PostgreSQL using filtered counts, AVG and `percentile_co
 - This result was produced on the synchronized `development` branch at the time of the run.
 - GitHub Actions verification for the development-branch commit is pending; the CI workflow now includes pushes and pull requests targeting `development`.
 - Phase 6 is implemented on `development`. It should not be described as merged to `main` until a merge is completed and verified.
+
+
+## Dashboard integration
+
+The main-branch developer console now consumes these analytics endpoints in Live mode:
+
+- Summary totals and classified success/error rates.
+- Average, p50, p95, and p99 recorded upstream duration.
+- Per-route request counts and latency.
+- UTC daily request timeseries.
+
+The Usage page displays a rolling 30-day window and keeps monthly quota consumption separate from analytics. The dashboard's Demo mode calculates equivalent metrics locally and is clearly a simulation, not production traffic. CI build and tests are the automated acceptance gate; they do not replace browser-based end-to-end validation.
