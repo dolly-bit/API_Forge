@@ -11,4 +11,8 @@ export const q = {
   subscription: (a: string) => queryOptions({ queryKey: ["apps", a, "subscription"], queryFn: () => api.getSubscription(a) }),
   usage: (a: string) => queryOptions({ queryKey: ["apps", a, "usage"], queryFn: () => api.getUsage(a) }),
   events: (a: string, page: number, size: number) => queryOptions({ queryKey: ["apps", a, "events", page, size], queryFn: () => api.getUsageEvents(a, page, size) }),
+  analyticsSummary: (a: string, from: string, to: string) => queryOptions({ queryKey: ["apps", a, "analytics", "summary", from, to], queryFn: () => api.getAnalyticsSummary(a, from, to) }),
+  analyticsLatency: (a: string, from: string, to: string) => queryOptions({ queryKey: ["apps", a, "analytics", "latency", from, to], queryFn: () => api.getAnalyticsLatency(a, from, to) }),
+  analyticsRoutes: (a: string, from: string, to: string) => queryOptions({ queryKey: ["apps", a, "analytics", "routes", from, to], queryFn: () => api.getAnalyticsRoutes(a, from, to) }),
+  analyticsTimeseries: (a: string, from: string, to: string, granularity: "hour" | "day") => queryOptions({ queryKey: ["apps", a, "analytics", "timeseries", from, to, granularity], queryFn: () => api.getAnalyticsTimeseries(a, from, to, granularity) }),
 };
