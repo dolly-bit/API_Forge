@@ -93,3 +93,26 @@ docker compose -f compose.production.yaml down
 ```
 
 This stops and removes containers and the Compose network while preserving named volumes. Back up PostgreSQL and Redis using application-consistent procedures before upgrades or destructive maintenance.
+
+
+## Managed deployment: Render + Neon + Upstash
+
+The repository includes a Render Blueprint at `render.yaml`. It deploys the Dockerized Spring Boot API in the Singapore region, listens on Render's port 10000, and uses `/actuator/health` for HTTP health checks. The Blueprint intentionally leaves external service credentials for the operator to enter in Render; it does not create a second PostgreSQL database.
+
+1. In Neon, use the existing project's connection details. Set `DB_HOST` to the hostname only (without `jdbc:`, protocol, or port), `DB_PORT=5432`, and provide `DB_NAME`, `DB_USERNAME`, and `DB_PASSWORD` from that project's connection information. Do not paste the full Neon connection string into `DB_HOST`.
+2. Create or select an Upstash Redis database that supports the native Redis TCP protocol. Set `REDIS_HOST` to its endpoint hostname, `REDIS_PORT` to its TLS port, and `REDIS_PASSWORD` to its password. The Blueprint sets `REDIS_SSL_ENABLED=true`; do not use the Upstash REST URL or REST token for these Spring Data Redis properties.
+3. Set `CORS_ALLOWED_ORIGINS` to the exact Vercel production origin (for example, `https://your-dashboard.vercel.app`), with no trailing slash. Add a separate comma-separated origin only if you intentionally want a preview/custom domain to access the API.
+4. Set `GATEWAY_ALLOWED_HOSTS` to the exact upstream hostnames that this deployment should permit. Leave it empty if the gateway is not being demoed yet; an empty allowlist intentionally blocks gateway destinations.
+5. Keep the generated `JWT_SECRET` private. Do not reuse local-development credentials or commit any production values.
+
+The Render Blueprint selects the Starter compute plan; confirm current pricing in the Render dashboard before applying it. Upstash's free Redis tier is intended for small projects and currently has monthly command, storage, and bandwidth limits. Monitor its usage rather than assuming it is unlimited. The API and database should be deployed in nearby regions to reduce connection latency; verify Neon and Upstash region choices when creating/selecting those services.
+
+### Deploy the dashboard to Vercel
+
+Import this repository into Vercel and set the project Root Directory to `frontend/lovable-dashboard`. Use the TanStack Start framework preset. The frontend already depends on Nitro; the Vercel deployment must use the TanStack Start/Nitro integration. Set `VITE_API_BASE_URL` to the deployed Render API origin (for example, `https://apiforge-api.onrender.com`) in Vercel's Production environment and redeploy after changing it. This value is public and is expected to be present in the browser bundle; never put secrets in a `VITE_` variable.
+
+After the first Vercel deployment, copy its exact HTTPS origin into Render's `CORS_ALLOWED_ORIGINS` and redeploy the API. Then open the deployed dashboard, switch from Demo mode to **My API server**, register a test account, create an application, and exercise the API-key and analytics flows. Verify the API directly at `https://<render-service>.onrender.com/actuator/health` first. A successful image build is not proof of a working database/Redis connection or browser integration.
+
+### Deployment limitations
+
+This setup is suitable for a portfolio demonstration, not a high-availability production API. The Render service is a single instance, Upstash Free has quotas, and this repository's gateway still requires external network egress restrictions to prevent access to private/internal destinations. Configure and test those controls before accepting untrusted users or arbitrary gateway targets.
