@@ -52,6 +52,10 @@ class UsageServiceIntegrationTest {
         registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
         registry.add("spring.datasource.username", POSTGRES::getUsername);
         registry.add("spring.datasource.password", POSTGRES::getPassword);
+        // Flyway has an explicit URL, so override it separately for Testcontainers.
+        registry.add("spring.flyway.url", POSTGRES::getJdbcUrl);
+        registry.add("spring.flyway.user", POSTGRES::getUsername);
+        registry.add("spring.flyway.password", POSTGRES::getPassword);
         registry.add("security.jwt.secret",
                 () -> "integration-test-secret-with-at-least-32-bytes");
         registry.add("management.health.redis.enabled", () -> "false");
